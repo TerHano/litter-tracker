@@ -26,25 +26,44 @@ interface Props {
   days: number
 }
 
+/** Naming a single "busiest hour" is wrong whenever several hours tie -- and
+ *  with sparse data ties are the norm, not the exception. Report every hour
+ *  holding the maximum, and say so plainly when the peak isn't meaningful. */
+function describePeak(data: HourlyVisits[] | undefined, days: number): string {
+  if (!data || data.length === 0) return 'No data yet.'
+
+  const max = Math.max(...data.map((d) => d.visits))
+  if (max === 0) return `No visits recorded in the last ${days} days.`
+
+  const peaks = data.filter((d) => d.visits === max)
+  const window = `over the last ${days} days`
+  const each = `${max} ${max === 1 ? 'visit' : 'visits'} each`
+
+  if (peaks.length === 1) {
+    return `Busiest hour is ${hourLabel(peaks[0].hour)} ${window}.`
+  }
+
+  // Past a handful of tied hours, listing them is noise -- and a "peak"
+  // shared by six hours isn't a peak at all.
+  if (peaks.length > 4) {
+    return `No clear peak ${window} — ${peaks.length} hours tie at ${each}.`
+  }
+
+  const names = peaks.map((p) => hourLabel(p.hour))
+  const list = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `Busiest hours are ${list} ${window}, at ${each}.`
+}
+
 /** Single series comparing magnitude across a fixed set of buckets. One hue,
  *  no legend -- the title names the series. */
 export function VisitsHourlyChart({ data, loading, days }: Props) {
-  const peak = data?.reduce(
-    (best, row) => (row.visits > best.visits ? row : best),
-    { hour: 0, visits: -1 },
-  )
+  const description = describePeak(data, days)
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Time of day</CardTitle>
-        <CardDescription>
-          {loading
-            ? 'Loading…'
-            : peak && peak.visits > 0
-              ? `Busiest hour is ${hourLabel(peak.hour)} over the last ${days} days.`
-              : `No visits recorded in the last ${days} days.`}
-        </CardDescription>
+        <CardDescription>{loading ? 'Loading…' : description}</CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (

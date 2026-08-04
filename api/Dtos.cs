@@ -65,6 +65,56 @@ public record SummaryDto(
     double? LatestWeight,
     DateTime? LatestWeightAt);
 
+/// <summary>Severity of a health signal. Mirrors the reserved status palette;
+/// never reused for series colors, and always rendered with an icon and a
+/// word so meaning is never carried by hue alone.</summary>
+public enum SignalSeverity
+{
+    /// <summary>Not enough history to judge. Distinct from Ok -- saying
+    /// "normal" on five days of data would be a lie.</summary>
+    Unknown,
+    Ok,
+    Warning,
+    Critical,
+}
+
+public record HealthSignalDto(
+    string Id,
+    string Title,
+    SignalSeverity Severity,
+    string Detail,
+    /// <summary>True when this signal needs a baseline it does not yet have.</summary>
+    bool AwaitingBaseline,
+    DateTime? ObservedAt);
+
+/// <summary>Weight trend against a prior baseline, with the bands that matter
+/// clinically. Uses medians, not means: a cat shifting position mid-reading
+/// produces outliers that a mean would absorb and a median discards.</summary>
+public record WeightTrendDto(
+    double? RecentMedian,
+    double? BaselineMedian,
+    double? PercentChange,
+    double? WarnBelow,
+    double? CriticalBelow,
+    int RecentReadings,
+    int BaselineReadings);
+
+public record VisitFrequencyDto(
+    double? RecentMeanPerDay,
+    double? BaselineMeanPerDay,
+    double? PercentChange,
+    int RecentDays,
+    int BaselineDays);
+
+public record HealthSignalsDto(
+    int DaysOfHistory,
+    int BaselineRequiredDays,
+    bool HasBaseline,
+    DateOnly? BaselineReadyOn,
+    WeightTrendDto Weight,
+    VisitFrequencyDto Frequency,
+    IReadOnlyList<HealthSignalDto> Signals);
+
 /// <summary>Ingest health. If <paramref name="IsStale"/> is true the Whisker
 /// connection is broken -- almost always a breaking API change upstream.</summary>
 public record IngestHealthDto(

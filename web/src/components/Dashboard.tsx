@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { EventsTable } from '@/components/EventsTable'
+import { HealthSignalsPanel } from '@/components/HealthSignalsPanel'
 import { IngestHealthBanner } from '@/components/IngestHealthBanner'
 import { LevelMeter } from '@/components/LevelMeter'
 import { StatTile } from '@/components/StatTile'
@@ -16,6 +17,7 @@ import { VisitsHourlyChart } from '@/components/VisitsHourlyChart'
 import { WeightChart } from '@/components/WeightChart'
 import {
   useEvents,
+  useHealthSignals,
   usePets,
   useRobots,
   useSummary,
@@ -46,6 +48,7 @@ export function Dashboard() {
   const hourly = useVisitsHourly(robotId, days)
   const weights = useWeights(pet?.id)
   const events = useEvents(robotId)
+  const health = useHealthSignals(robotId)
 
   const s = summary.data
   const visitsDelta =
@@ -110,6 +113,13 @@ export function Dashboard() {
             value={s?.visitsToday ?? '--'}
             delta={visitsDelta}
             direction="neutral"
+            hint={
+              health.data && !health.data.hasBaseline
+                ? `Baseline in ${health.data.baselineRequiredDays - health.data.daysOfHistory} days`
+                : health.data?.frequency.baselineMeanPerDay != null
+                  ? `Baseline ${health.data.frequency.baselineMeanPerDay.toFixed(1)}/day`
+                  : undefined
+            }
             loading={summary.isPending}
           />
           <StatTile
@@ -138,6 +148,12 @@ export function Dashboard() {
           />
         </section>
 
+        <HealthSignalsPanel
+          data={health.data}
+          loading={health.isPending}
+          petName={pet?.name}
+        />
+
         <VisitsDailyChart
           data={daily.data}
           loading={daily.isPending}
@@ -154,6 +170,7 @@ export function Dashboard() {
             data={weights.data}
             loading={weights.isPending}
             petName={pet?.name}
+            trend={health.data?.weight}
           />
         </div>
 

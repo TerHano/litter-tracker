@@ -21,6 +21,13 @@ builder.Services.AddDbContext<LitterDbContext>((sp, options) =>
     options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
 });
 
+// Serialize SignalSeverity as "Critical" rather than 3 -- the frontend
+// switches on it, and a renamed enum member should break loudly, not silently
+// shift a number.
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter()));
+
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 
@@ -50,6 +57,7 @@ api.MapRobotEndpoints();
 api.MapEventEndpoints();
 api.MapPetEndpoints();
 api.MapStatsEndpoints();
+api.MapHealthSignalsEndpoints();
 
 app.Run();
 

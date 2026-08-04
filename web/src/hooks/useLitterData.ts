@@ -59,6 +59,14 @@ export const useEvents = (robotId: string | undefined, limit = 25) =>
     enabled: Boolean(robotId),
   })
 
+export const useHealthSignals = (robotId?: string) =>
+  useQuery({
+    queryKey: ['health-signals', robotId],
+    queryFn: ({ signal }) => api.healthSignals({ robotId }, signal),
+    refetchInterval: 5 * MINUTE,
+    enabled: robotId !== undefined,
+  })
+
 export const useIngestHealth = () =>
   useQuery({
     queryKey: ['ingest-health'],

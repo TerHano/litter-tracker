@@ -172,7 +172,7 @@ public static class StatsEndpoints
 
     private record DailyVisitsRow(DateTime Day, int Visits);
 
-    private static string ResolveTimezone(string? tz, IConfiguration config) =>
+    internal static string ResolveTimezone(string? tz, IConfiguration config) =>
         string.IsNullOrWhiteSpace(tz)
             ? config["DisplayTimeZone"] ?? "UTC"
             : tz;
@@ -180,7 +180,7 @@ public static class StatsEndpoints
     /// <summary>Guards against a bad tz reaching Postgres as a runtime error.
     /// The value is always passed as a parameter, so this is not an injection
     /// defense -- it's for a clean 400 instead of a 500.</summary>
-    private static bool IsValidTimezone(string tz)
+    internal static bool IsValidTimezone(string tz)
     {
         try
         {

@@ -77,6 +77,47 @@ export interface Summary {
   latestWeightAt: string | null
 }
 
+/** Mirrors SignalSeverity in the API. `Unknown` means "not enough history to
+ *  judge" and must never be rendered as if it were `Ok`. */
+export type SignalSeverity = 'Unknown' | 'Ok' | 'Warning' | 'Critical'
+
+export interface HealthSignal {
+  id: string
+  title: string
+  severity: SignalSeverity
+  detail: string
+  awaitingBaseline: boolean
+  observedAt: string | null
+}
+
+export interface WeightTrend {
+  recentMedian: number | null
+  baselineMedian: number | null
+  percentChange: number | null
+  warnBelow: number | null
+  criticalBelow: number | null
+  recentReadings: number
+  baselineReadings: number
+}
+
+export interface VisitFrequency {
+  recentMeanPerDay: number | null
+  baselineMeanPerDay: number | null
+  percentChange: number | null
+  recentDays: number
+  baselineDays: number
+}
+
+export interface HealthSignals {
+  daysOfHistory: number
+  baselineRequiredDays: number
+  hasBaseline: boolean
+  baselineReadyOn: string | null
+  weight: WeightTrend
+  frequency: VisitFrequency
+  signals: HealthSignal[]
+}
+
 export interface IngestHealth {
   lastSuccessfulSyncAt: string | null
   secondsSinceLastSuccess: number | null
@@ -141,6 +182,11 @@ export const api = {
     opts: { robotId?: string; days?: number; tz?: string } = {},
     signal?: AbortSignal,
   ) => get<DailyVisits[]>(`/api/stats/visits-daily${qs(opts)}`, signal),
+
+  healthSignals: (
+    opts: { robotId?: string; tz?: string } = {},
+    signal?: AbortSignal,
+  ) => get<HealthSignals>(`/api/health-signals${qs(opts)}`, signal),
 
   visitsHourly: (
     opts: { robotId?: string; days?: number; tz?: string } = {},
