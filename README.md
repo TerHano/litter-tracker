@@ -36,8 +36,37 @@ cp .env.example .env      # fill in WHISKER_USERNAME, WHISKER_PASSWORD, POSTGRES
 docker compose up --build
 ```
 
-The ingester applies migrations on startup, then connects. First run backfills
-whatever activity history Whisker still has (last ~100 events by default).
+That starts all three services. For just the ingester and its database:
+
+```bash
+docker compose up -d --build db ingester
+docker compose logs -f ingester
+```
+
+The ingester waits for the database healthcheck, applies migrations, then
+connects to Whisker. First run backfills whatever activity history Whisker
+still has (last ~100 events by default). A healthy start looks like:
+
+```
+applying migration 001_init.sql
+connected: Litter-Robot 4 (LR4C1234)
+reconcile ok: 100 events, 1 states, 50 weights
+```
+
+Bad credentials look like this, and are retried every 15 minutes rather than
+every minute — repeated failed Cognito attempts can get the Whisker account
+rate-limited:
+
+```
+Whisker login rejected: Unable to login to Litter-Robot: Incorrect username or
+password. Check WHISKER_USERNAME and WHISKER_PASSWORD, then restart.
+```
+
+**Host ports.** Postgres publishes on `127.0.0.1:5433` and the API on `:8080`,
+both configurable via `POSTGRES_HOST_PORT` / `API_HOST_PORT`. 5433 is the
+default because 5432 is very often already taken by a local Postgres or another
+container. Containers always reach each other on `db:5432` over the compose
+network, so changing the host port affects only `psql` and SSH tunnels.
 
 Without Docker:
 

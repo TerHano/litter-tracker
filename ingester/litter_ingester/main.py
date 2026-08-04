@@ -20,6 +20,7 @@ from typing import Any
 
 from pylitterbot import Account, LitterRobot4
 from pylitterbot.event import EVENT_UPDATE
+from pylitterbot.exceptions import LitterRobotLoginException
 
 from . import store
 from .config import Config
@@ -27,8 +28,14 @@ from .migrate import run_migrations
 
 _LOGGER = logging.getLogger("litter_ingester")
 
-# How long to wait before rebuilding the whole session after a fatal error.
+# How long to wait before rebuilding the whole session after a transient error.
 _RECONNECT_DELAY_SECONDS = 60
+
+# Bad credentials won't fix themselves, and hammering Cognito with failed SRP
+# attempts every minute risks rate limiting or locking the Whisker account.
+# Back off hard, but keep retrying: a password change should recover on its own
+# once the operator updates .env and restarts.
+_AUTH_FAILURE_DELAY_SECONDS = 900
 
 
 class Ingester:
@@ -45,16 +52,33 @@ class Ingester:
                 await self._run_session()
             except asyncio.CancelledError:
                 raise
-            except Exception:  # noqa: BLE001 - top-level supervisor
+            except LitterRobotLoginException as exc:
+                _LOGGER.error(
+                    "Whisker login rejected: %s. Check WHISKER_USERNAME and "
+                    "WHISKER_PASSWORD, then restart. Retrying in %ss.",
+                    exc,
+                    _AUTH_FAILURE_DELAY_SECONDS,
+                )
+                await self._record_failure(exc)
+                await asyncio.sleep(_AUTH_FAILURE_DELAY_SECONDS)
+            except Exception as exc:  # noqa: BLE001 - top-level supervisor
                 _LOGGER.exception(
                     "session failed; reconnecting in %ss", _RECONNECT_DELAY_SECONDS
                 )
-                run_id = await store.start_sync_run(self._pool, "session")
-                await store.finish_sync_run(
-                    self._pool, run_id, error="session failed; see logs"
-                )
-                await self.disconnect_account()
+                await self._record_failure(exc)
                 await asyncio.sleep(_RECONNECT_DELAY_SECONDS)
+
+    async def _record_failure(self, exc: BaseException) -> None:
+        """Persist the real error so /health/ingest can show it, and drop the
+        dead session."""
+        try:
+            run_id = await store.start_sync_run(self._pool, "session")
+            await store.finish_sync_run(
+                self._pool, run_id, error=f"{type(exc).__name__}: {exc}"[:1000]
+            )
+        except Exception:  # noqa: BLE001 - the database may be down too
+            _LOGGER.exception("could not record session failure")
+        await self.disconnect_account()
 
     async def _run_session(self) -> None:
         account = Account()
