@@ -15,6 +15,10 @@ export const fullDay = (iso: string) =>
     day: 'numeric',
   })
 
+/** Epoch-ms variant, for numeric time axes. */
+export const shortDayFromMs = (ms: number) =>
+  new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString(undefined, {
     month: 'short',

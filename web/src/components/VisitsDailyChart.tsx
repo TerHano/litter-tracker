@@ -53,15 +53,27 @@ export function VisitsDailyChart({ data, loading, days }: Props) {
 
   const total = rows.reduce((sum, r) => sum + r.visits, 0)
 
+  // The API starts the series at the first recorded event, so a short series
+  // means ingest hasn't been running for the full window yet. Say so, rather
+  // than claiming a 30-day view of 4 days of data.
+  const isPartialHistory = rows.length > 0 && rows.length < days
+
+  // Nothing to draw until the window fills, and a lone series needs no legend.
+  const hasMean = rows.some((r) => r.mean !== null)
+
+  const description = loading
+    ? 'Loading…'
+    : rows.length === 0
+      ? 'No visits recorded yet.'
+      : isPartialHistory
+        ? `${total} visits since ${fullDay(rows[0].day)} — all the history collected so far.`
+        : `${total} visits over the last ${days} days. Days with no visits show as zero, not gaps.`
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Visits per day</CardTitle>
-        <CardDescription>
-          {loading
-            ? 'Loading…'
-            : `${total} visits over the last ${days} days. Days with no visits show as zero, not gaps.`}
-        </CardDescription>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -101,7 +113,7 @@ export function VisitsDailyChart({ data, loading, days }: Props) {
                   />
                 }
               />
-              <ChartLegend content={<ChartLegendContent />} />
+              {hasMean && <ChartLegend content={<ChartLegendContent />} />}
               <Bar
                 dataKey="visits"
                 fill="var(--color-visits)"
@@ -110,17 +122,19 @@ export function VisitsDailyChart({ data, loading, days }: Props) {
                 maxBarSize={24}
                 isAnimationActive={false}
               />
-              <Line
-                dataKey="mean"
-                type="monotone"
-                stroke="var(--color-mean)"
-                strokeWidth={2}
-                strokeLinecap="round"
-                dot={false}
-                // The mean is null until the window fills; don't bridge that.
-                connectNulls={false}
-                isAnimationActive={false}
-              />
+              {hasMean && (
+                <Line
+                  dataKey="mean"
+                  type="monotone"
+                  stroke="var(--color-mean)"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  dot={false}
+                  // The mean is null until the window fills; don't bridge that.
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              )}
             </ComposedChart>
           </ChartContainer>
         )}

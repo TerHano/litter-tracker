@@ -72,11 +72,17 @@ export function VisitsHourlyChart({ data, loading, days }: Props) {
                 cursor={false}
                 content={
                   <ChartTooltipContent
-                    // A bar is a one-hour bucket, so label it as a range
-                    // rather than a single instant.
-                    labelFormatter={(label) =>
-                      `${hourLabel(Number(label))} – ${hourLabel((Number(label) + 1) % 24)}`
-                    }
+                    // Read the hour off the row, not off `label`: shadcn's
+                    // tooltip only forwards the raw label when it is a string,
+                    // and substitutes the series name otherwise -- which for a
+                    // numeric axis produced "NaN AM".
+                    labelFormatter={(_label, payload) => {
+                      const hour = (payload?.[0]?.payload as HourlyVisits | undefined)
+                        ?.hour
+                      if (typeof hour !== 'number') return ''
+                      // A bar is a one-hour bucket, so label it as a range.
+                      return `${hourLabel(hour)} – ${hourLabel((hour + 1) % 24)}`
+                    }}
                     formatter={(value) => [String(value), 'Visits']}
                   />
                 }

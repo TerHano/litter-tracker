@@ -25,12 +25,25 @@ public static class StatsEndpoints
 
             // LEFT JOIN against a generated date series so days with no visits
             // come back as zero instead of being missing -- a chart needs the gap.
+            //
+            // The series starts no earlier than the first event ever recorded.
+            // Before ingest began there is no evidence either way, and emitting
+            // zeros there would read as "the cat didn't go" -- inventing a
+            // behaviour change that is really just the start of collection.
             const string sql = """
                 WITH bounds AS (
-                    SELECT (now() AT TIME ZONE @tz)::date AS today
+                    SELECT
+                        (now() AT TIME ZONE @tz)::date AS today,
+                        (SELECT min(occurred_at AT TIME ZONE @tz)::date
+                           FROM robot_events
+                          WHERE @robotId::text IS NULL OR robot_id = @robotId) AS first_day
                 ),
                 days AS (
-                    SELECT generate_series(today - (@window - 1), today, interval '1 day')::date AS day
+                    SELECT generate_series(
+                        greatest(today - (@window - 1), coalesce(first_day, today)),
+                        today,
+                        interval '1 day'
+                    )::date AS day
                     FROM bounds
                 )
                 SELECT d.day AS Day, count(e.id)::int AS Visits

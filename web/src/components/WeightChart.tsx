@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import {
   Card,
@@ -14,7 +15,7 @@ import {
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WeightReading } from '@/lib/api'
-import { dateTime, shortDay } from '@/lib/format'
+import { dateTime, shortDayFromMs } from '@/lib/format'
 
 const config = {
   weight: { label: 'Weight', color: 'var(--chart-1)' },
@@ -33,7 +34,26 @@ interface Props {
  * The axis labels make the range explicit so the scale can't mislead.
  */
 export function WeightChart({ data, loading, petName }: Props) {
-  const rows = (data ?? []).map((d) => ({ ...d, day: d.recordedAt.slice(0, 10) }))
+  // A numeric time axis, not a category axis. With categories Recharts picks
+  // ticks by index, so several readings on one day produced repeated labels
+  // ("Jul 29, Jul 29"). Positions now reflect real elapsed time.
+  const rows = useMemo(
+    () => (data ?? []).map((d) => ({ ...d, t: Date.parse(d.recordedAt) })),
+    [data],
+  )
+
+  // One tick per distinct local day, thinned to at most six, so a label can
+  // never repeat regardless of how many readings land in a day.
+  const ticks = useMemo(() => {
+    const days = [
+      ...new Set(rows.map((r) => new Date(r.t).toDateString())),
+    ]
+      .map((s) => new Date(s).getTime())
+      .sort((a, b) => a - b)
+    const step = Math.max(1, Math.ceil(days.length / 6))
+    return days.filter((_, i) => i % step === 0)
+  }, [rows])
+
   const first = rows[0]?.weight
   const last = rows[rows.length - 1]?.weight
   const change = first !== undefined && last !== undefined ? last - first : null
@@ -60,12 +80,15 @@ export function WeightChart({ data, loading, petName }: Props) {
             <AreaChart data={rows} margin={{ left: -8, right: 8, top: 4 }}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
               <XAxis
-                dataKey="day"
+                dataKey="t"
+                type="number"
+                scale="time"
+                domain={['dataMin', 'dataMax']}
+                ticks={ticks}
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}
-                minTickGap={32}
-                tickFormatter={shortDay}
+                tickFormatter={(t) => shortDayFromMs(Number(t))}
               />
               <YAxis
                 tickLine={false}
