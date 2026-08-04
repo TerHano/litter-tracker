@@ -18,7 +18,7 @@ import type { WeightReading } from '@/lib/api'
 import { dateTime, shortDayFromMs } from '@/lib/format'
 
 const config = {
-  weight: { label: 'Weight', color: 'var(--chart-1)' },
+  weight: { label: 'Weight (lb)', color: 'var(--chart-1)' },
 } satisfies ChartConfig
 
 interface Props {
@@ -108,7 +108,6 @@ export function WeightChart({ data, loading, petName }: Props) {
                           )
                         : ''
                     }
-                    formatter={(value) => [`${Number(value).toFixed(2)} lb`, 'Weight']}
                   />
                 }
               />

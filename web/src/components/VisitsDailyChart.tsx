@@ -48,7 +48,12 @@ export function VisitsDailyChart({ data, loading, days }: Props) {
   const rows = useMemo(() => {
     if (!data) return []
     const means = rollingMean(data, MEAN_WINDOW, (d) => d.visits)
-    return data.map((d, i) => ({ ...d, mean: means[i] }))
+    // Round here rather than in a tooltip formatter: supplying a formatter
+    // replaces shadcn's whole item body -- swatch, spacing and all.
+    return data.map((d, i) => ({
+      ...d,
+      mean: means[i] === null ? null : Math.round(means[i]! * 10) / 10,
+    }))
   }, [data])
 
   const total = rows.reduce((sum, r) => sum + r.visits, 0)
@@ -103,13 +108,6 @@ export function VisitsDailyChart({ data, loading, days }: Props) {
                 content={
                   <ChartTooltipContent
                     labelFormatter={(label) => fullDay(String(label))}
-                    formatter={(value, name) => {
-                      const n = Number(value)
-                      return [
-                        name === 'mean' ? n.toFixed(1) : String(n),
-                        config[name as keyof typeof config]?.label ?? name,
-                      ]
-                    }}
                   />
                 }
               />

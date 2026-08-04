@@ -83,7 +83,6 @@ export function VisitsHourlyChart({ data, loading, days }: Props) {
                       // A bar is a one-hour bucket, so label it as a range.
                       return `${hourLabel(hour)} – ${hourLabel((hour + 1) % 24)}`
                     }}
-                    formatter={(value) => [String(value), 'Visits']}
                   />
                 }
               />
