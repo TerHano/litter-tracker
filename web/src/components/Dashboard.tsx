@@ -107,6 +107,8 @@ export function Dashboard() {
             label="Waste drawer"
             value={s?.wasteDrawerLevel}
             polarity="high-is-bad"
+            warnAt={50}
+            criticalAt={80}
             hint={
               s?.cyclesAfterDrawerFull !== null &&
               s?.cyclesAfterDrawerFull !== undefined

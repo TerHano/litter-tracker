@@ -1,4 +1,10 @@
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  DEFAULT_CRITICAL_AT,
+  DEFAULT_WARN_AT,
+  levelSeverity,
+  type LevelPolarity,
+} from '@/lib/levels'
 import { Skeleton } from '@/components/ui/skeleton'
 
 interface LevelMeterProps {
@@ -9,7 +15,11 @@ interface LevelMeterProps {
    * 'low-is-bad'  -- litter level: running out is the problem.
    * 'high-is-bad' -- waste drawer: filling up is the problem.
    */
-  polarity: 'low-is-bad' | 'high-is-bad'
+  polarity: LevelPolarity
+  /** Thresholds on the badness scale (0 fine, 100 worst). For high-is-bad this
+   *  is the displayed percentage; for low-is-bad it is 100 - percentage. */
+  warnAt?: number
+  criticalAt?: number
   hint?: string
   loading?: boolean
 }
@@ -23,6 +33,8 @@ export function LevelMeter({
   label,
   value,
   polarity,
+  warnAt = DEFAULT_WARN_AT,
+  criticalAt = DEFAULT_CRITICAL_AT,
   hint,
   loading,
 }: LevelMeterProps) {
@@ -30,13 +42,7 @@ export function LevelMeter({
 
   // Severity is derived from the value, so the color and the words below can
   // never disagree.
-  const severity = (() => {
-    if (pct === null) return 'unknown' as const
-    const bad = polarity === 'low-is-bad' ? 100 - pct : pct
-    if (bad >= 90) return 'critical' as const
-    if (bad >= 75) return 'warning' as const
-    return 'ok' as const
-  })()
+  const severity = levelSeverity(pct, polarity, warnAt, criticalAt)
 
   const fill = {
     ok: 'var(--chart-1)',
