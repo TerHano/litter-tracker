@@ -72,7 +72,11 @@ export function VisitsHourlyChart({ data, loading, days }: Props) {
                 cursor={false}
                 content={
                   <ChartTooltipContent
-                    labelFormatter={(label) => `${hourLabel(Number(label))} hour`}
+                    // A bar is a one-hour bucket, so label it as a range
+                    // rather than a single instant.
+                    labelFormatter={(label) =>
+                      `${hourLabel(Number(label))} – ${hourLabel((Number(label) + 1) % 24)}`
+                    }
                     formatter={(value) => [String(value), 'Visits']}
                   />
                 }

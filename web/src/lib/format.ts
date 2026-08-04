@@ -29,11 +29,11 @@ export const timeOnly = (iso: string) =>
     minute: '2-digit',
   })
 
-/** 0 -> "12a", 13 -> "1p". Compact enough for 24 axis ticks. */
+/** 0 -> "12 AM", 13 -> "1 PM". */
 export const hourLabel = (hour: number) => {
-  const suffix = hour < 12 ? 'a' : 'p'
+  const suffix = hour < 12 ? 'AM' : 'PM'
   const h = hour % 12 === 0 ? 12 : hour % 12
-  return `${h}${suffix}`
+  return `${h} ${suffix}`
 }
 
 export const relativeAge = (seconds: number | null) => {
