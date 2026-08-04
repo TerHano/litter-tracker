@@ -1,0 +1,19 @@
+[project]
+name = "litter-ingester"
+version = "0.1.0"
+description = "Ingests Litter-Robot 4 data from the Whisker API into Postgres"
+requires-python = ">=3.11"
+dependencies = [
+    "pylitterbot==2025.6.4",
+    "asyncpg>=0.30.0",
+]
+
+[project.scripts]
+litter-ingester = "litter_ingester.main:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["litter_ingester"]
