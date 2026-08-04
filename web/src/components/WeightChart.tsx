@@ -23,6 +23,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WeightReading, WeightTrend } from '@/lib/api'
 import { dateTime, shortDayFromMs } from '@/lib/format'
+import { medianOverLastDays } from '@/lib/stats'
 
 const config = {
   weight: { label: 'Weight (lb)', color: 'var(--chart-1)' },
@@ -74,6 +75,14 @@ export function WeightChart({ data, loading, petName, trend }: Props) {
       ] as [number, number]
   }, [trend?.warnBelow])
 
+  // Headline figures. The median window is 30 days for display, deliberately
+  // wider than the 7-day median the health signals use for their clinical
+  // thresholds -- this one answers "what does he weigh lately", not "has he
+  // dropped 5%".
+  const MEDIAN_WINDOW_DAYS = 30
+  const latest = rows[rows.length - 1]
+  const median30 = medianOverLastDays(data ?? [], MEDIAN_WINDOW_DAYS)
+
   const first = rows[0]?.weight
   const last = rows[rows.length - 1]?.weight
   const change = first !== undefined && last !== undefined ? last - first : null
@@ -92,6 +101,24 @@ export function WeightChart({ data, loading, petName, trend }: Props) {
                 : `${change >= 0 ? '+' : ''}${change.toFixed(2)} lb across ${rows.length} readings. Scale is zoomed to the observed range.`}
         </CardDescription>
       </CardHeader>
+      {!loading && rows.length > 0 && (
+        <div className="flex flex-wrap gap-x-10 gap-y-3 px-6">
+          <Figure
+            label="Latest"
+            value={latest ? `${latest.weight.toFixed(2)} lb` : '--'}
+            hint={latest ? dateTime(latest.recordedAt) : undefined}
+          />
+          <Figure
+            label={`${MEDIAN_WINDOW_DAYS}-day median`}
+            value={median30.value === null ? '--' : `${median30.value.toFixed(2)} lb`}
+            hint={
+              median30.count === 0
+                ? 'no readings in window'
+                : `${median30.count} reading${median30.count === 1 ? '' : 's'}`
+            }
+          />
+        </div>
+      )}
       <CardContent>
         {loading ? (
           <Skeleton className="h-[240px] w-full" />
@@ -178,5 +205,25 @@ export function WeightChart({ data, loading, petName, trend }: Props) {
         )}
       </CardContent>
     </Card>
+  )
+}
+
+/** A labelled headline number. Proportional figures, not tabular: these are
+ *  standalone values, not a column that has to align. */
+function Figure({
+  label,
+  value,
+  hint,
+}: {
+  label: string
+  value: string
+  hint?: string
+}) {
+  return (
+    <div>
+      <p className="text-muted-foreground text-xs font-medium">{label}</p>
+      <p className="text-2xl font-semibold tracking-tight">{value}</p>
+      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+    </div>
   )
 }
