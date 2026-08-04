@@ -57,6 +57,15 @@ export interface DailyVisits {
   visits: number
 }
 
+export interface WeeklyVisits {
+  weekStart: string
+  visits: number
+  daysCovered: number
+  /** Fewer than 7 days of coverage -- the current week, or the first week of
+   *  collection. Its total is lower for reasons unrelated to the cat. */
+  isPartial: boolean
+}
+
 export interface HourlyVisits {
   hour: number
   visits: number
@@ -182,6 +191,11 @@ export const api = {
     opts: { robotId?: string; days?: number; tz?: string } = {},
     signal?: AbortSignal,
   ) => get<DailyVisits[]>(`/api/stats/visits-daily${qs(opts)}`, signal),
+
+  visitsWeekly: (
+    opts: { robotId?: string; weeks?: number; tz?: string } = {},
+    signal?: AbortSignal,
+  ) => get<WeeklyVisits[]>(`/api/stats/visits-weekly${qs(opts)}`, signal),
 
   healthSignals: (
     opts: { robotId?: string; tz?: string } = {},

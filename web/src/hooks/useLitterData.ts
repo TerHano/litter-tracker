@@ -35,6 +35,14 @@ export const useVisitsDaily = (robotId: string | undefined, days: number) =>
     enabled: robotId !== undefined,
   })
 
+export const useVisitsWeekly = (robotId: string | undefined, weeks: number) =>
+  useQuery({
+    queryKey: ['visits-weekly', robotId, weeks],
+    queryFn: ({ signal }) => api.visitsWeekly({ robotId, weeks }, signal),
+    refetchInterval: 5 * MINUTE,
+    enabled: robotId !== undefined,
+  })
+
 export const useVisitsHourly = (robotId: string | undefined, days: number) =>
   useQuery({
     queryKey: ['visits-hourly', robotId, days],

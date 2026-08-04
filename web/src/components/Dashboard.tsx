@@ -1,60 +1,41 @@
-import { useState } from 'react'
-import { Cat, Circle } from 'lucide-react'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { EventsTable } from '@/components/EventsTable'
-import { HealthSignalsPanel } from '@/components/HealthSignalsPanel'
-import { IngestHealthBanner } from '@/components/IngestHealthBanner'
-import { LevelMeter } from '@/components/LevelMeter'
-import { StatTile } from '@/components/StatTile'
-import { VisitsDailyChart } from '@/components/VisitsDailyChart'
-import { VisitsHourlyChart } from '@/components/VisitsHourlyChart'
-import { WeightChart } from '@/components/WeightChart'
+import { Cat, Circle } from "lucide-react";
+import { EventsTable } from "@/components/EventsTable";
+import { HealthSignalsPanel } from "@/components/HealthSignalsPanel";
+import { IngestHealthBanner } from "@/components/IngestHealthBanner";
+import { LevelMeter } from "@/components/LevelMeter";
+import { StatTile } from "@/components/StatTile";
+import { VisitsChart } from "@/components/VisitsChart";
+import { VisitsHourlyChart } from "@/components/VisitsHourlyChart";
+import { WeightChart } from "@/components/WeightChart";
 import {
   useEvents,
   useHealthSignals,
   usePets,
   useRobots,
   useSummary,
-  useVisitsDaily,
-  useVisitsHourly,
   useWeights,
-} from '@/hooks/useLitterData'
-import { lbs } from '@/lib/format'
-
-const RANGES = [
-  { value: '14', label: 'Last 14 days' },
-  { value: '30', label: 'Last 30 days' },
-  { value: '90', label: 'Last 90 days' },
-  { value: '365', label: 'Last year' },
-]
+} from "@/hooks/useLitterData";
+import { lbs } from "@/lib/format";
 
 export function Dashboard() {
-  const [range, setRange] = useState('30')
-  const days = Number(range)
+  const robots = useRobots();
+  const pets = usePets();
+  const robotId = robots.data?.[0]?.id;
+  const pet = pets.data?.[0];
 
-  const robots = useRobots()
-  const pets = usePets()
-  const robotId = robots.data?.[0]?.id
-  const pet = pets.data?.[0]
+  const summary = useSummary(robotId);
+  const weights = useWeights(pet?.id);
+  const events = useEvents(robotId);
+  const health = useHealthSignals(robotId);
 
-  const summary = useSummary(robotId)
-  const daily = useVisitsDaily(robotId, days)
-  const hourly = useVisitsHourly(robotId, days)
-  const weights = useWeights(pet?.id)
-  const events = useEvents(robotId)
-  const health = useHealthSignals(robotId)
-
-  const s = summary.data
+  const s = summary.data;
   const visitsDelta =
     s && s.sevenDayAverageVisits !== null
-      ? { value: s.visitsToday - s.sevenDayAverageVisits, label: 'vs 7-day avg' }
-      : null
+      ? {
+          value: s.visitsToday - s.sevenDayAverageVisits,
+          label: "vs 7-day avg",
+        }
+      : null;
 
   return (
     <div className="bg-background min-h-svh">
@@ -63,10 +44,12 @@ export function Dashboard() {
           <div className="space-y-1">
             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
               <Cat className="size-6" aria-hidden />
-              {pet?.name ? `${pet.name}'s litter box` : 'Litter tracker'}
+              {pet?.name ? `${pet.name}'s Litter Box` : "Litter tracker"}
             </h1>
             <div className="text-muted-foreground flex items-center gap-2 text-sm">
-              <span>{s?.robotName ?? robots.data?.[0]?.name ?? 'Litter-Robot'}</span>
+              <span>
+                {s?.robotName ?? robots.data?.[0]?.name ?? "Litter-Robot"}
+              </span>
               {s?.isOnline !== null && s?.isOnline !== undefined && (
                 <>
                   <span aria-hidden>·</span>
@@ -75,31 +58,17 @@ export function Dashboard() {
                       className="size-2 fill-current"
                       style={{
                         color: s.isOnline
-                          ? 'var(--status-good)'
-                          : 'var(--status-critical)',
+                          ? "var(--status-good)"
+                          : "var(--status-critical)",
                       }}
                       aria-hidden
                     />
-                    {s.isOnline ? (s.statusText ?? 'Online') : 'Offline'}
+                    {s.isOnline ? (s.statusText ?? "Online") : "Offline"}
                   </span>
                 </>
               )}
             </div>
           </div>
-
-          {/* Filters sit in one row above the charts. */}
-          <Select value={range} onValueChange={setRange}>
-            <SelectTrigger className="w-[160px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {RANGES.map((r) => (
-                <SelectItem key={r.value} value={r.value}>
-                  {r.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </header>
 
         <IngestHealthBanner />
@@ -110,7 +79,7 @@ export function Dashboard() {
         >
           <StatTile
             label="Visits today"
-            value={s?.visitsToday ?? '--'}
+            value={s?.visitsToday ?? "--"}
             delta={visitsDelta}
             direction="neutral"
             hint={
@@ -154,18 +123,12 @@ export function Dashboard() {
           petName={pet?.name}
         />
 
-        <VisitsDailyChart
-          data={daily.data}
-          loading={daily.isPending}
-          days={days}
-        />
+        {/* Each chart owns its own range now -- the useful window differs
+            per chart, so a single page-level control fit none of them well. */}
+        <VisitsChart robotId={robotId} />
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <VisitsHourlyChart
-            data={hourly.data}
-            loading={hourly.isPending}
-            days={days}
-          />
+          <VisitsHourlyChart robotId={robotId} />
           <WeightChart
             data={weights.data}
             loading={weights.isPending}
@@ -177,5 +140,5 @@ export function Dashboard() {
         <EventsTable data={events.data} loading={events.isPending} />
       </div>
     </div>
-  )
+  );
 }

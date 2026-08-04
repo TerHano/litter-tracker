@@ -51,6 +51,16 @@ public record WeightReadingDto(DateTime RecordedAt, double Weight);
 /// timezone, not UTC.</summary>
 public record DailyVisitsDto(DateOnly Day, int Visits);
 
+/// <summary>One calendar week's total. <paramref name="IsPartial"/> is true when
+/// the bucket covers fewer than 7 days -- the current week, or the first week of
+/// collection. Their totals are genuinely lower, and without the flag a partial
+/// week reads as a drop in behaviour rather than a drop in coverage.</summary>
+public record WeeklyVisitsDto(
+    DateOnly WeekStart,
+    int Visits,
+    int DaysCovered,
+    bool IsPartial);
+
 public record SummaryDto(
     string? RobotName,
     string? StatusText,

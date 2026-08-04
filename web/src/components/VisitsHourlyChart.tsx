@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -13,6 +15,8 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ChartRangeSelect } from '@/components/ChartRangeSelect'
+import { useVisitsHourly } from '@/hooks/useLitterData'
 import type { HourlyVisits } from '@/lib/api'
 import { hourLabel, hourTick } from '@/lib/format'
 
@@ -20,10 +24,15 @@ const config = {
   visits: { label: 'Visits', color: 'var(--chart-1)' },
 } satisfies ChartConfig
 
+const RANGES = [
+  { value: '7', label: 'Last 7 days' },
+  { value: '30', label: 'Last 30 days' },
+  { value: '90', label: 'Last 90 days' },
+  { value: '365', label: 'Last year' },
+]
+
 interface Props {
-  data: HourlyVisits[] | undefined
-  loading: boolean
-  days: number
+  robotId: string | undefined
 }
 
 /** Naming a single "busiest hour" is wrong whenever several hours tie -- and
@@ -56,7 +65,12 @@ function describePeak(data: HourlyVisits[] | undefined, days: number): string {
 
 /** Single series comparing magnitude across a fixed set of buckets. One hue,
  *  no legend -- the title names the series. */
-export function VisitsHourlyChart({ data, loading, days }: Props) {
+export function VisitsHourlyChart({ robotId }: Props) {
+  // A time-of-day histogram wants as much history as it can get, so this one
+  // defaults wider than the visits chart.
+  const [range, setRange] = useState('30')
+  const days = Number(range)
+  const { data, isPending: loading } = useVisitsHourly(robotId, days)
   const description = describePeak(data, days)
 
   return (
@@ -64,6 +78,14 @@ export function VisitsHourlyChart({ data, loading, days }: Props) {
       <CardHeader>
         <CardTitle>Time of day</CardTitle>
         <CardDescription>{loading ? 'Loading…' : description}</CardDescription>
+        <CardAction>
+          <ChartRangeSelect
+            label="Time range"
+            value={range}
+            onChange={setRange}
+            options={RANGES}
+          />
+        </CardAction>
       </CardHeader>
       <CardContent>
         {loading ? (

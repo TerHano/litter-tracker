@@ -68,6 +68,82 @@ public static class StatsEndpoints
             .WithName("GetDailyVisits")
             .WithSummary("Cat visits per day, zero-filled, in the given timezone.");
 
+        group.MapGet("/stats/visits-weekly", async (
+            string? robotId,
+            int? weeks,
+            string? tz,
+            NpgsqlDataSource dataSource,
+            IConfiguration config,
+            CancellationToken ct) =>
+        {
+            var timezone = ResolveTimezone(tz, config);
+            if (!IsValidTimezone(timezone)) return Results.BadRequest($"Unknown timezone '{timezone}'.");
+            var window = Math.Clamp(weeks ?? 12, 1, 260);
+
+            // Weeks start Sunday (US convention): date - dow gives the Sunday
+            // on or before that date.
+            //
+            // days_covered is the overlap between the week and the period we
+            // actually have data for. A week clipped at either end -- the
+            // current one, or the first week of collection -- carries a lower
+            // total for reasons that have nothing to do with the cat, so the
+            // count is reported alongside the flag rather than hidden.
+            const string sql = """
+                WITH bounds AS (
+                    SELECT
+                        (now() AT TIME ZONE @tz)::date AS today,
+                        (SELECT min(occurred_at AT TIME ZONE @tz)::date
+                           FROM robot_events
+                          WHERE @robotId::text IS NULL OR robot_id = @robotId) AS first_day
+                ),
+                anchors AS (
+                    SELECT
+                        today,
+                        first_day,
+                        today - extract(dow FROM today)::int AS this_week,
+                        first_day - extract(dow FROM first_day)::int AS first_week
+                    FROM bounds
+                ),
+                weeks AS (
+                    SELECT generate_series(
+                        greatest(this_week - (@window - 1) * 7,
+                                 coalesce(first_week, this_week)),
+                        this_week,
+                        interval '7 days'
+                    )::date AS week_start
+                    FROM anchors
+                )
+                SELECT
+                    w.week_start AS WeekStart,
+                    count(e.id)::int AS Visits,
+                    (least(a.today, w.week_start + 6)
+                     - greatest(coalesce(a.first_day, w.week_start), w.week_start) + 1)::int
+                        AS DaysCovered
+                FROM weeks w
+                CROSS JOIN anchors a
+                LEFT JOIN robot_events e
+                       ON (e.occurred_at AT TIME ZONE @tz)::date >= w.week_start
+                      AND (e.occurred_at AT TIME ZONE @tz)::date <  w.week_start + 7
+                      AND e.action_code = @code
+                      AND (@robotId::text IS NULL OR e.robot_id = @robotId)
+                GROUP BY w.week_start, a.today, a.first_day
+                ORDER BY w.week_start
+                """;
+
+            await using var conn = await dataSource.OpenConnectionAsync(ct);
+            var rows = await conn.QueryAsync<WeeklyRow>(new CommandDefinition(sql,
+                new { tz = timezone, window, robotId, code = EventEndpoints.CatDetectedCode },
+                cancellationToken: ct));
+
+            return Results.Ok(rows.Select(r => new WeeklyVisitsDto(
+                DateOnly.FromDateTime(r.WeekStart),
+                r.Visits,
+                r.DaysCovered,
+                r.DaysCovered < 7)));
+        })
+            .WithName("GetWeeklyVisits")
+            .WithSummary("Total visits per calendar week (Sunday start), flagging partial weeks.");
+
         group.MapGet("/stats/summary", async (
             string? robotId,
             string? tz,
@@ -171,6 +247,8 @@ public static class StatsEndpoints
     private record HourlyVisits(int Hour, int Visits);
 
     private record DailyVisitsRow(DateTime Day, int Visits);
+
+    private record WeeklyRow(DateTime WeekStart, int Visits, int DaysCovered);
 
     internal static string ResolveTimezone(string? tz, IConfiguration config) =>
         string.IsNullOrWhiteSpace(tz)
