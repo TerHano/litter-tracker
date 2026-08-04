@@ -125,18 +125,60 @@ SELECT observed_at, waste_drawer_level, cycles_after_drawer_full
 FROM robot_states ORDER BY observed_at DESC LIMIT 500;
 ```
 
-## Wiring up the .NET API
+## The API
 
-Scaffold read-only entities from the live database rather than hand-writing them:
+ASP.NET Core 9 minimal API, read-only, on `http://localhost:8080`.
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /health` | Liveness only. |
+| `GET /health/ingest` | Whether the ingester is still writing. **503 when stale** (no successful sync in 15 min), so an uptime monitor can watch the URL directly. |
+| `GET /api/robots` | All units. |
+| `GET /api/robots/{id}/current` | Latest state snapshot. |
+| `GET /api/robots/{id}/states?from&to&limit` | State history. |
+| `GET /api/robots/{id}/events?from&to&action&limit` | Activity events. `action` takes a comma-separated list, case-insensitive: `?action=CD` for visits, `?action=dfs,pd` for faults. |
+| `GET /api/actions` | Known `LitterBoxStatus` codes and their meanings. |
+| `GET /api/pets` | Pet profiles. |
+| `GET /api/pets/{id}/weights?from&to&limit` | Weight series, oldest first, chart-ready. |
+| `GET /api/stats/summary?tz` | Dashboard header: current state, visits today vs yesterday vs 7-day average, latest weight. |
+| `GET /api/stats/visits-daily?days&tz&robotId` | Visits per day, **zero-filled** so chart gaps are real zeros. |
+| `GET /api/stats/visits-hourly?days&tz&robotId` | Visit distribution by hour of day. |
+
+Timezone matters and is a real parameter, not decoration — bucketing UTC
+timestamps by NY days versus Auckland days produces genuinely different counts.
+Default comes from `DisplayTimeZone`; override per request with `?tz=`. An
+unknown zone returns 400, not 500.
+
+`limit` clamps at 5000, `days` at 730.
+
+### Running it
 
 ```bash
-dotnet ef dbcontext scaffold "Host=db;Database=litter;Username=litter;Password=..." \
-  Npgsql.EntityFrameworkCore.PostgreSQL -o Models --no-onconfiguring
+cd api
+ConnectionStrings__Litter="Host=localhost;Port=5432;Database=litter;Username=litter;Password=..." \
+  dotnet run
+```
+
+OpenAPI is served at `/openapi/v1.json` in Development.
+
+### Schema changes
+
+The model is scaffolded from the live database:
+
+```bash
+dotnet ef dbcontext scaffold "Host=localhost;Port=5432;Database=litter;Username=litter;Password=..." \
+  Npgsql.EntityFrameworkCore.PostgreSQL -o Models --context LitterDbContext \
+  --context-dir Data --no-onconfiguring \
+  --table robots --table robot_states --table robot_events \
+  --table pets --table pet_weight_readings --table sync_runs --force
 ```
 
 Do **not** add EF migrations. The Python ingester owns the schema via
-`db/migrations/*.sql`; two migration systems on one database will fight. When
-you change the schema, add `002_*.sql` and re-scaffold.
+`db/migrations/*.sql`; two migration systems on one database will fight. To
+change the schema: add `002_*.sql`, restart the ingester, re-scaffold.
+
+DTOs in `api/Dtos.cs` are deliberately separate from the scaffolded entities, so
+regenerating the model doesn't silently change the public API contract.
 
 ## Layout
 
@@ -149,5 +191,17 @@ ingester/
     store.py           All SQL writes
     main.py            Session supervisor, websocket handler, poll loop
   Dockerfile           Build context is the repo root (needs db/)
+api/
+  Models/, Data/       Scaffolded from the database -- regenerate, don't edit
+  Dtos.cs              Response contracts
+  Endpoints/           Robot, Event, Pet, Stats, Health
+  Program.cs           DI, CORS, endpoint wiring
 docker-compose.yml
 ```
+
+## Next: the frontend
+
+`docker compose up` gives you `db`, `ingester`, and `api`. A Vite React app on
+`http://localhost:5173` is already allowed by CORS (change with
+`FRONTEND_ORIGIN`). The three charts worth building first are visits-daily with
+a 7-day rolling mean, the weight series, and the hour-of-day histogram.

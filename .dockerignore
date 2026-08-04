@@ -1,0 +1,9 @@
+# Build context is the repo root for both images. Host build output must not
+# leak in -- a host obj/ overwrites the container's restore and breaks it.
+**/bin/
+**/obj/
+**/.venv/
+**/__pycache__/
+**/*.egg-info/
+.git/
+.env

@@ -33,5 +33,23 @@ services:
       POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-300}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
 
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Litter: "Host=db;Port=5432;Database=${POSTGRES_DB:-litter};Username=${POSTGRES_USER:-litter};Password=${POSTGRES_PASSWORD}"
+      DisplayTimeZone: ${DISPLAY_TIMEZONE:-America/New_York}
+      AllowedOrigins__0: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      ASPNETCORE_ENVIRONMENT: Production
+    # Localhost-only, same as Postgres. Put a reverse proxy (Caddy/nginx) in
+    # front of this when the frontend needs to reach it from outside.
+    ports:
+      - "127.0.0.1:8080:8080"
+
 volumes:
   pgdata:
