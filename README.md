@@ -180,15 +180,43 @@ unknown zone returns 400, not 500.
 
 `limit` clamps at 5000, `days` at 730.
 
-### Running it
+OpenAPI is served at `/openapi/v1.json` in Development.
+
+## Local development
+
+The API and frontend run **on the host** for hot reload; only the database and
+ingester stay in Docker.
+
+| Piece | Where | Port |
+| --- | --- | --- |
+| web | host, `npm run dev` | 5173 |
+| api | host, `dotnet run` | 5020 |
+| db | Docker | 5433 (published) |
+| ingester | Docker | — |
+
+```bash
+docker compose up -d db ingester    # leave api/web stopped
+(cd api && dotnet run)              # 5020, from launchSettings.json
+(cd web && npm run dev)             # 5173
+```
+
+Open http://localhost:5173. Vite proxies `/api` and `/health` to `:5020`, so
+requests stay same-origin and CORS never applies locally.
+
+The API reads its connection string from **user secrets**, so no password is
+committed. Set it once per machine:
 
 ```bash
 cd api
-ConnectionStrings__Litter="Host=localhost;Port=5432;Database=litter;Username=litter;Password=..." \
-  dotnet run
+dotnet user-secrets set "ConnectionStrings:Litter" \
+  "Host=localhost;Port=5433;Database=litter;Username=litter;Password=<from .env>"
 ```
 
-OpenAPI is served at `/openapi/v1.json` in Development.
+**Don't run the `api` or `web` compose services at the same time.** They serve
+the same database on 8080/3000, and having two stacks up makes it ambiguous
+which one you're looking at.
+
+To go back to the fully containerized stack: `docker compose up -d` .
 
 ### Schema changes
 

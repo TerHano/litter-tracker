@@ -12,12 +12,14 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // Dev-only: lets the app call /api and /health on its own origin, so there
-    // is no CORS round trip locally. In production the container serves the
-    // built assets behind a proxy that does the same thing.
+    // Local dev topology: web here on 5173 and the API on the host via
+    // `dotnet run` (5020, from api/Properties/launchSettings.json); only db
+    // and ingester run in Docker. Proxying keeps every request same-origin, so
+    // CORS never applies locally -- and the production nginx image does the
+    // same thing against api:8080.
     proxy: {
-      "/api": { target: "http://localhost:5433", changeOrigin: true },
-      "/health": { target: "http://localhost:5433", changeOrigin: true },
+      "/api": { target: "http://localhost:5020", changeOrigin: true },
+      "/health": { target: "http://localhost:5020", changeOrigin: true },
     },
   },
 });
