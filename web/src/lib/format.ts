@@ -29,12 +29,15 @@ export const timeOnly = (iso: string) =>
     minute: '2-digit',
   })
 
-/** 0 -> "12 AM", 13 -> "1 PM". */
-export const hourLabel = (hour: number) => {
-  const suffix = hour < 12 ? 'AM' : 'PM'
-  const h = hour % 12 === 0 ? 12 : hour % 12
-  return `${h} ${suffix}`
-}
+const hour12 = (hour: number) => (hour % 12 === 0 ? 12 : hour % 12)
+
+/** Compact form for axis ticks, where space is tight: 0 -> "12a", 13 -> "1p". */
+export const hourTick = (hour: number) =>
+  `${hour12(hour)}${hour < 12 ? 'a' : 'p'}`
+
+/** Full form for prose -- captions and tooltips: 0 -> "12 AM", 13 -> "1 PM". */
+export const hourLabel = (hour: number) =>
+  `${hour12(hour)} ${hour < 12 ? 'AM' : 'PM'}`
 
 export const relativeAge = (seconds: number | null) => {
   if (seconds === null) return 'never'

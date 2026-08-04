@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { HourlyVisits } from '@/lib/api'
-import { hourLabel } from '@/lib/format'
+import { hourLabel, hourTick } from '@/lib/format'
 
 const config = {
   visits: { label: 'Visits', color: 'var(--chart-1)' },
@@ -59,7 +59,7 @@ export function VisitsHourlyChart({ data, loading, days }: Props) {
                 axisLine={false}
                 tickMargin={8}
                 interval={2}
-                tickFormatter={(h) => hourLabel(Number(h))}
+                tickFormatter={(h) => hourTick(Number(h))}
               />
               <YAxis
                 tickLine={false}
