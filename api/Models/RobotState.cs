@@ -59,5 +59,7 @@ public partial class RobotState
 
     public DateTime RecordedAt { get; set; }
 
+    public DateTime? UnitLastSeen { get; set; }
+
     public virtual Robot Robot { get; set; } = null!;
 }

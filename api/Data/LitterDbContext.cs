@@ -163,6 +163,7 @@ public partial class LitterDbContext : DbContext
             entity.Property(e => e.StateHash).HasColumnName("state_hash");
             entity.Property(e => e.StatusCode).HasColumnName("status_code");
             entity.Property(e => e.StatusText).HasColumnName("status_text");
+            entity.Property(e => e.UnitLastSeen).HasColumnName("unit_last_seen");
             entity.Property(e => e.UsbFaultStatus).HasColumnName("usb_fault_status");
             entity.Property(e => e.WasteDrawerLevel).HasColumnName("waste_drawer_level");
             entity.Property(e => e.WifiModeStatus).HasColumnName("wifi_mode_status");

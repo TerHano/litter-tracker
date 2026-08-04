@@ -150,37 +150,53 @@ async def insert_state_if_changed(pool: asyncpg.Pool, robot: Any) -> bool:
         "wifi_mode_status": _as_str(robot.wifi_mode_status),
     }
     digest = _state_hash(values)
+    robot_id = str(robot.id)
 
     async with pool.acquire() as conn:
-        previous = await conn.fetchval(
-            """
-            SELECT state_hash FROM robot_states
-            WHERE robot_id = $1
-            ORDER BY observed_at DESC, id DESC
-            LIMIT 1
-            """,
-            str(robot.id),
-        )
-        if previous == digest:
-            return False
-
-        observed_at = robot.last_seen or datetime.now(timezone.utc)
-        await conn.execute(
-            f"""
-            INSERT INTO robot_states (
-                robot_id, observed_at, {", ".join(_STATE_FIELDS)}, state_hash, raw
-            ) VALUES (
-                $1, $2,
-                {", ".join(f"${i}" for i in range(3, 3 + len(_STATE_FIELDS)))},
-                ${3 + len(_STATE_FIELDS)}, ${4 + len(_STATE_FIELDS)}::jsonb
+        # The websocket handler and the reconcile poll can both land here at
+        # once. "Same as the previous row?" spans a SELECT and an INSERT, which
+        # no constraint can enforce, so serialize per robot for the duration.
+        # The lock is released when the transaction ends.
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtext($1))", robot_id
             )
-            """,
-            str(robot.id),
-            _as_utc(observed_at),
-            *(values[field] for field in _STATE_FIELDS),
-            digest,
-            _dumps(robot.to_dict()),
-        )
+
+            previous = await conn.fetchval(
+                """
+                SELECT state_hash FROM robot_states
+                WHERE robot_id = $1
+                ORDER BY observed_at DESC, id DESC
+                LIMIT 1
+                """,
+                robot_id,
+            )
+            if previous == digest:
+                return False
+
+            # When *we* saw this state. The unit's own last_seen is recorded
+            # alongside but never used for ordering -- on a real LR4 it was
+            # observed frozen for weeks, which silently pinned "current state"
+            # to a stale row.
+            unit_last_seen = robot.last_seen
+            await conn.execute(
+                f"""
+                INSERT INTO robot_states (
+                    robot_id, observed_at, unit_last_seen,
+                    {", ".join(_STATE_FIELDS)}, state_hash, raw
+                ) VALUES (
+                    $1, $2, $3,
+                    {", ".join(f"${i}" for i in range(4, 4 + len(_STATE_FIELDS)))},
+                    ${4 + len(_STATE_FIELDS)}, ${5 + len(_STATE_FIELDS)}::jsonb
+                )
+                """,
+                robot_id,
+                datetime.now(timezone.utc),
+                _as_utc(unit_last_seen) if unit_last_seen else None,
+                *(values[field] for field in _STATE_FIELDS),
+                digest,
+                _dumps(robot.to_dict()),
+            )
     return True
 
 
