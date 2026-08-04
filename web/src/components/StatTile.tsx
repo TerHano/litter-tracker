@@ -1,0 +1,76 @@
+import type { ReactNode } from 'react'
+import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
+
+interface StatTileProps {
+  label: string
+  value: ReactNode
+  /** Signed change vs a named period. Omit when there's nothing to compare. */
+  delta?: { value: number; label: string } | null
+  /** Whether a rise is good. Litter going up is good; visits are neutral. */
+  direction?: 'up-good' | 'up-bad' | 'neutral'
+  hint?: ReactNode
+  loading?: boolean
+}
+
+export function StatTile({
+  label,
+  value,
+  delta,
+  direction = 'neutral',
+  hint,
+  loading,
+}: StatTileProps) {
+  return (
+    <Card className="gap-0 py-4">
+      <CardContent className="px-4">
+        <p className="text-muted-foreground text-xs font-medium">{label}</p>
+        {loading ? (
+          <Skeleton className="mt-2 h-8 w-20" />
+        ) : (
+          // Proportional figures: tabular-nums makes a large standalone number
+          // look loose. Tabular is for columns, not display values.
+          <p className="mt-1 text-3xl font-semibold tracking-tight">{value}</p>
+        )}
+        {!loading && delta && <Delta {...delta} direction={direction} />}
+        {!loading && hint && (
+          <p className="text-muted-foreground mt-1 text-xs">{hint}</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function Delta({
+  value,
+  label,
+  direction,
+}: {
+  value: number
+  label: string
+  direction: 'up-good' | 'up-bad' | 'neutral'
+}) {
+  const rounded = Math.round(value * 10) / 10
+  const flat = rounded === 0
+  const Icon = flat ? Minus : rounded > 0 ? ArrowUp : ArrowDown
+
+  // Direction × whether up is good. Neutral measures stay in muted ink rather
+  // than borrowing a status color they haven't earned.
+  const tone =
+    direction === 'neutral' || flat
+      ? 'text-muted-foreground'
+      : (rounded > 0) === (direction === 'up-good')
+        ? 'text-[var(--status-good)]'
+        : 'text-[var(--status-critical)]'
+
+  return (
+    <p className={cn('mt-1 flex items-center gap-1 text-xs', tone)}>
+      <Icon className="size-3" aria-hidden />
+      <span>
+        {flat ? 'No change' : `${rounded > 0 ? '+' : ''}${rounded}`} {label}
+      </span>
+    </p>
+  )
+}

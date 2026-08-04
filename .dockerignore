@@ -7,3 +7,5 @@
 **/*.egg-info/
 .git/
 .env
+**/node_modules/
+**/dist/

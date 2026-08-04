@@ -1,0 +1,159 @@
+/** Typed client for the .NET API. Mirrors api/Dtos.cs. */
+
+export interface Robot {
+  id: string
+  serial: string | null
+  name: string | null
+  model: string | null
+  setupDate: string | null
+  timezone: string | null
+  lastSeenAt: string
+}
+
+export interface RobotState {
+  observedAt: string
+  statusCode: string | null
+  statusText: string | null
+  isOnline: boolean | null
+  isSleeping: boolean | null
+  litterLevel: number | null
+  litterLevelCalculated: number | null
+  litterLevelState: string | null
+  wasteDrawerLevel: number | null
+  isWasteDrawerFull: boolean | null
+  cycleCount: number | null
+  cyclesAfterDrawerFull: number | null
+  cycleCapacity: number | null
+  scoopsSavedCount: number | null
+  petWeight: number | null
+  powerStatus: string | null
+  firmware: string | null
+}
+
+export interface RobotEvent {
+  occurredAt: string
+  actionCode: string
+  actionText: string | null
+}
+
+export interface Pet {
+  id: string
+  name: string | null
+  petType: string | null
+  breed: string | null
+  gender: string | null
+  birthday: string | null
+  weight: number | null
+  lastWeightReading: number | null
+}
+
+export interface WeightReading {
+  recordedAt: string
+  weight: number
+}
+
+export interface DailyVisits {
+  day: string
+  visits: number
+}
+
+export interface HourlyVisits {
+  hour: number
+  visits: number
+}
+
+export interface Summary {
+  robotName: string | null
+  statusText: string | null
+  isOnline: boolean | null
+  observedAt: string | null
+  litterLevel: number | null
+  wasteDrawerLevel: number | null
+  cyclesAfterDrawerFull: number | null
+  visitsToday: number
+  visitsYesterday: number
+  sevenDayAverageVisits: number | null
+  latestWeight: number | null
+  latestWeightAt: string | null
+}
+
+export interface IngestHealth {
+  lastSuccessfulSyncAt: string | null
+  secondsSinceLastSuccess: number | null
+  failuresLastHour: number
+  lastError: string | null
+  isStale: boolean
+}
+
+/** Base URL. Empty in dev so Vite's proxy handles it on the same origin. */
+const BASE = import.meta.env.VITE_API_BASE ?? ''
+
+async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { signal })
+  if (!res.ok) {
+    throw new ApiError(res.status, `${path} returned ${res.status}`)
+  }
+  return (await res.json()) as T
+}
+
+export class ApiError extends Error {
+  // Declared as a field rather than a constructor parameter property, which
+  // `erasableSyntaxOnly` disallows.
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+const qs = (params: Record<string, string | number | undefined>) => {
+  const search = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '') search.set(k, String(v))
+  }
+  const s = search.toString()
+  return s ? `?${s}` : ''
+}
+
+export const api = {
+  robots: (signal?: AbortSignal) => get<Robot[]>('/api/robots', signal),
+
+  currentState: (robotId: string, signal?: AbortSignal) =>
+    get<RobotState>(`/api/robots/${robotId}/current`, signal),
+
+  events: (
+    robotId: string,
+    opts: { action?: string; limit?: number } = {},
+    signal?: AbortSignal,
+  ) => get<RobotEvent[]>(`/api/robots/${robotId}/events${qs(opts)}`, signal),
+
+  pets: (signal?: AbortSignal) => get<Pet[]>('/api/pets', signal),
+
+  weights: (petId: string, opts: { limit?: number } = {}, signal?: AbortSignal) =>
+    get<WeightReading[]>(`/api/pets/${petId}/weights${qs(opts)}`, signal),
+
+  summary: (opts: { robotId?: string; tz?: string } = {}, signal?: AbortSignal) =>
+    get<Summary>(`/api/stats/summary${qs(opts)}`, signal),
+
+  visitsDaily: (
+    opts: { robotId?: string; days?: number; tz?: string } = {},
+    signal?: AbortSignal,
+  ) => get<DailyVisits[]>(`/api/stats/visits-daily${qs(opts)}`, signal),
+
+  visitsHourly: (
+    opts: { robotId?: string; days?: number; tz?: string } = {},
+    signal?: AbortSignal,
+  ) => get<HourlyVisits[]>(`/api/stats/visits-hourly${qs(opts)}`, signal),
+
+  /** Returns 503 with a body when ingest is stale, which is a real answer
+   *  rather than an error -- so this one reads the body either way. */
+  ingestHealth: async (signal?: AbortSignal): Promise<IngestHealth> => {
+    const res = await fetch(`${BASE}/health/ingest`, { signal })
+    if (res.status !== 200 && res.status !== 503) {
+      throw new ApiError(res.status, `/health/ingest returned ${res.status}`)
+    }
+    return (await res.json()) as IngestHealth
+  },
+}

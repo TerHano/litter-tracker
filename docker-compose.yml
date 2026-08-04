@@ -53,5 +53,17 @@ services:
     ports:
       - "127.0.0.1:${API_HOST_PORT:-8080}:8080"
 
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    # nginx proxies /api and /health to the api container, so the browser only
+    # ever talks to this origin and CORS never enters the picture in production.
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-3000}:80"
+
 volumes:
   pgdata:
