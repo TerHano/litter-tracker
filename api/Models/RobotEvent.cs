@@ -19,5 +19,9 @@ public partial class RobotEvent
 
     public DateTime RecordedAt { get; set; }
 
+    public decimal? ActionValue { get; set; }
+
+    public string? ActionUnit { get; set; }
+
     public virtual Robot Robot { get; set; } = null!;
 }

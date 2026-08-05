@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
+from decimal import Decimal
 from datetime import date, datetime, timezone
 from typing import Any
 
@@ -51,6 +53,35 @@ def _jsonable(value: Any) -> Any:
 
 def _dumps(payload: Any) -> str:
     return json.dumps(payload, default=_jsonable)
+
+
+# "Clean Cycles: 101" / "Pet Weight Recorded: 12.87 lbs" / "Litter Dispensed: 92"
+_ACTION_WITH_VALUE = re.compile(
+    r"^(?P<code>[^:]+):\s*(?P<value>-?\d+(?:\.\d+)?)\s*(?P<unit>[A-Za-z%]*)\s*$"
+)
+
+
+def split_action(raw: str) -> tuple[str, Decimal | None, str | None]:
+    """Separate an activity's code from any measurement baked into it.
+
+    pylitterbot returns LitterBoxStatus enums for the operational states ("CD",
+    "CCP") but plain descriptive strings for everything else, with the reading
+    embedded. Storing those verbatim gave action_code unbounded cardinality --
+    every clean cycle was its own "code" -- so the number is split out here.
+    Unrecognised shapes are left whole rather than guessed at.
+    """
+    match = _ACTION_WITH_VALUE.match(raw)
+    if not match:
+        return raw.strip(), None, None
+    unit = match.group("unit").strip()
+    # Decimal, not float: asyncpg writes a float to a numeric column as its
+    # exact binary expansion, so 12.87 becomes ~50 decimal places and overflows
+    # any consumer using a fixed-precision decimal type.
+    return (
+        match.group("code").strip(),
+        Decimal(match.group("value")),
+        unit or None,
+    )
 
 
 def _as_str(value: Any) -> str | None:
@@ -208,7 +239,8 @@ async def insert_events(pool: asyncpg.Pool, robot_id: str, activities: list[Any]
     rows = []
     for activity in activities:
         action = activity.action
-        code = _as_str(action) or "UNKNOWN"
+        raw_code = _as_str(action) or "UNKNOWN"
+        code, value, unit = split_action(raw_code)
         text = getattr(action, "name", None) or str(action)
         rows.append(
             (
@@ -216,7 +248,9 @@ async def insert_events(pool: asyncpg.Pool, robot_id: str, activities: list[Any]
                 _as_utc(activity.timestamp),
                 code,
                 text,
-                _dumps({"action": code, "text": text}),
+                value,
+                unit,
+                _dumps({"action": raw_code, "text": text}),
             )
         )
 
@@ -227,8 +261,11 @@ async def insert_events(pool: asyncpg.Pool, robot_id: str, activities: list[Any]
         )
         await conn.executemany(
             """
-            INSERT INTO robot_events (robot_id, occurred_at, action_code, action_text, raw)
-            VALUES ($1, $2, $3, $4, $5::jsonb)
+            INSERT INTO robot_events (
+                robot_id, occurred_at, action_code, action_text,
+                action_value, action_unit, raw
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
             ON CONFLICT ON CONSTRAINT robot_events_unique DO NOTHING
             """,
             rows,

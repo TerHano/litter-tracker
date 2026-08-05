@@ -32,6 +32,12 @@ public static class EventEndpoints
             ["EC"] = "Empty cycle",
             ["PWRU"] = "Power up",
             ["PWRD"] = "Power down",
+            // Codes that used to carry their value inline, before migration
+            // 003 split the number into action_value.
+            ["Clean Cycles"] = "Clean cycle count",
+            ["Pet Weight Recorded"] = "Pet weight recorded",
+            ["Litter Dispensed"] = "Litter dispensed",
+            ["DFILevelPercent"] = "Waste drawer level reported",
         };
 
     /// <summary>The event that marks one visit by the cat.</summary>
@@ -63,13 +69,22 @@ public static class EventEndpoints
             var rows = await query
                 .OrderByDescending(e => e.OccurredAt)
                 .Take(Paging.Clamp(limit))
-                .Select(e => new { e.OccurredAt, e.ActionCode, e.ActionText })
+                .Select(e => new
+                {
+                    e.OccurredAt,
+                    e.ActionCode,
+                    e.ActionText,
+                    e.ActionValue,
+                    e.ActionUnit,
+                })
                 .ToListAsync(ct);
 
             return Results.Ok(rows.Select(e => new RobotEventDto(
                 e.OccurredAt,
                 e.ActionCode,
-                ActionLabels.TryGetValue(e.ActionCode, out var label) ? label : e.ActionText)));
+                ActionLabels.TryGetValue(e.ActionCode, out var label) ? label : e.ActionText,
+                e.ActionValue,
+                e.ActionUnit)));
         })
             .WithName("GetEvents")
             .WithSummary("Activity events. Filter with ?action=CD for cat visits.");

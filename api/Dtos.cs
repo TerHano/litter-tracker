@@ -33,7 +33,11 @@ public record RobotStateDto(
 public record RobotEventDto(
     DateTime OccurredAt,
     string ActionCode,
-    string? ActionText);
+    string? ActionText,
+    /// <summary>Measurement split out of the action string, e.g. 12.87 for
+    /// "Pet Weight Recorded: 12.87 lbs". Null for value-less events.</summary>
+    decimal? ActionValue,
+    string? ActionUnit);
 
 public record PetDto(
     string Id,

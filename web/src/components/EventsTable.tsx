@@ -66,12 +66,17 @@ export function EventsTable({ data, loading }: Props) {
                 <TableRow>
                   <TableHead>When</TableHead>
                   <TableHead>Event</TableHead>
+                  <TableHead className="text-right">Value</TableHead>
                   <TableHead className="text-right">Code</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.map((event) => (
-                  <TableRow key={`${event.occurredAt}-${event.actionCode}`}>
+                  // Value is part of the identity now: the same code can
+                  // legitimately repeat at one timestamp with different values.
+                  <TableRow
+                    key={`${event.occurredAt}-${event.actionCode}-${event.actionValue ?? ''}`}
+                  >
                     {/* Tabular figures: this is a column of values that must
                         align vertically. */}
                     <TableCell className="text-muted-foreground tabular-nums whitespace-nowrap">
@@ -79,6 +84,12 @@ export function EventsTable({ data, loading }: Props) {
                     </TableCell>
                     <TableCell className="font-medium">
                       {event.actionText ?? event.actionCode}
+                    </TableCell>
+                    {/* Tabular figures: a column of numbers that must align. */}
+                    <TableCell className="text-muted-foreground text-right tabular-nums whitespace-nowrap">
+                      {event.actionValue === null
+                        ? '—'
+                        : `${event.actionValue}${event.actionUnit ? ` ${event.actionUnit}` : ''}`}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge

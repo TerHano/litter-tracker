@@ -107,11 +107,13 @@ public partial class LitterDbContext : DbContext
 
             entity.HasIndex(e => new { e.RobotId, e.OccurredAt }, "robot_events_robot_occurred_idx").IsDescending(false, true);
 
-            entity.HasIndex(e => new { e.RobotId, e.OccurredAt, e.ActionCode }, "robot_events_unique").IsUnique();
+            entity.HasIndex(e => new { e.RobotId, e.OccurredAt, e.ActionCode, e.ActionValue }, "robot_events_unique").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.ActionCode).HasColumnName("action_code");
             entity.Property(e => e.ActionText).HasColumnName("action_text");
+            entity.Property(e => e.ActionUnit).HasColumnName("action_unit");
+            entity.Property(e => e.ActionValue).HasColumnName("action_value");
             entity.Property(e => e.OccurredAt).HasColumnName("occurred_at");
             entity.Property(e => e.Raw)
                 .HasColumnType("jsonb")

@@ -34,6 +34,9 @@ export interface RobotEvent {
   occurredAt: string
   actionCode: string
   actionText: string | null
+  /** Measurement split out of the action string; null for value-less events. */
+  actionValue: number | null
+  actionUnit: string | null
 }
 
 export interface Pet {
