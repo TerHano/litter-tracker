@@ -1,4 +1,5 @@
 import { Cat, Circle } from "lucide-react";
+import { BaselineProgress } from "@/components/BaselineProgress";
 import { EventsTable } from "@/components/EventsTable";
 import { HealthSignalsPanel } from "@/components/HealthSignalsPanel";
 import { IngestHealthBanner } from "@/components/IngestHealthBanner";
@@ -28,6 +29,7 @@ export function Dashboard() {
   const events = useEvents(robotId);
   const health = useHealthSignals(robotId);
 
+  const summaryFailed = summary.isError || robots.isError;
   const s = summary.data;
   const visitsDelta =
     s && s.sevenDayAverageVisits !== null
@@ -73,6 +75,8 @@ export function Dashboard() {
 
         <IngestHealthBanner />
 
+        <BaselineProgress data={health.data} />
+
         <section
           className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
           aria-label="Current status"
@@ -83,13 +87,11 @@ export function Dashboard() {
             delta={visitsDelta}
             direction="neutral"
             hint={
-              health.data && !health.data.hasBaseline
-                ? `Baseline in ${health.data.baselineRequiredDays - health.data.daysOfHistory} days`
-                : health.data?.frequency.baselineMeanPerDay != null
-                  ? `Baseline ${health.data.frequency.baselineMeanPerDay.toFixed(1)}/day`
-                  : undefined
+              health.data?.frequency.baselineMeanPerDay != null
+                ? `Baseline ${health.data.frequency.baselineMeanPerDay.toFixed(1)}/day`
+                : undefined
             }
-            loading={summary.isPending}
+            loading={summary.isPending && !summaryFailed}
           />
           <StatTile
             label="Drawer emptied"
@@ -100,18 +102,16 @@ export function Dashboard() {
               s?.drawerEmptiedAt
                 ? `Last emptied ${dateTime(s.drawerEmptiedAt)}`
                 : s?.stateHistoryFrom
-                  ? `No emptying since monitoring began ${shortDay(
-                      s.stateHistoryFrom.slice(0, 10),
-                    )}`
+                  ? `None seen since ${shortDay(s.stateHistoryFrom.slice(0, 10))}`
                   : undefined
             }
-            loading={summary.isPending}
+            loading={summary.isPending && !summaryFailed}
           />
           <LevelMeter
             label="Litter level"
             value={s?.litterLevel}
             polarity="low-is-bad"
-            loading={summary.isPending}
+            loading={summary.isPending && !summaryFailed}
           />
           <LevelMeter
             label="Waste drawer"
@@ -119,7 +119,7 @@ export function Dashboard() {
             polarity="high-is-bad"
             warnAt={50}
             criticalAt={80}
-            loading={summary.isPending}
+            loading={summary.isPending && !summaryFailed}
           />
         </section>
 
@@ -127,23 +127,40 @@ export function Dashboard() {
           data={health.data}
           loading={health.isPending}
           petName={pet?.name}
+          isError={health.isError || robots.isError}
+          onRetry={() => (robots.isError ? robots.refetch() : health.refetch())}
         />
 
         {/* Each chart owns its own range now -- the useful window differs
             per chart, so a single page-level control fit none of them well. */}
-        <VisitsChart robotId={robotId} />
+        <VisitsChart
+          robotId={robotId}
+          unavailable={robots.isError}
+          onRetry={() => robots.refetch()}
+        />
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <VisitsHourlyChart robotId={robotId} />
+          <VisitsHourlyChart
+            robotId={robotId}
+            unavailable={robots.isError}
+            onRetry={() => robots.refetch()}
+          />
           <WeightChart
             data={weights.data}
             loading={weights.isPending}
             petName={pet?.name}
             trend={health.data?.weight}
+            isError={weights.isError || pets.isError}
+            onRetry={() => (pets.isError ? pets.refetch() : weights.refetch())}
           />
         </div>
 
-        <EventsTable data={events.data} loading={events.isPending} />
+        <EventsTable
+          data={events.data}
+          loading={events.isPending}
+          isError={events.isError || robots.isError}
+          onRetry={() => (robots.isError ? robots.refetch() : events.refetch())}
+        />
       </div>
     </div>
   );

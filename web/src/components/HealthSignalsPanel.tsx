@@ -12,8 +12,9 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { WidgetError } from '@/components/WidgetError'
 import type { HealthSignal, HealthSignals, SignalSeverity } from '@/lib/api'
-import { fullDay, dateTime } from '@/lib/format'
+import { dateTime } from '@/lib/format'
 
 /** Status colors are reserved and always ship with an icon and a word, so
  *  severity is never carried by hue alone. */
@@ -41,27 +42,37 @@ interface Props {
   data: HealthSignals | undefined
   loading: boolean
   petName?: string | null
+  isError?: boolean
+  onRetry?: () => void
 }
 
-export function HealthSignalsPanel({ data, loading, petName }: Props) {
+export function HealthSignalsPanel({ data, loading, petName, isError, onRetry }: Props) {
   const needsBaseline = data && !data.hasBaseline
 
+  // Given more visual weight than the charts: this panel is the reason the
+  // project exists, and previously read as just another card.
   return (
-    <Card>
+    <Card className="border-foreground/15 shadow-sm">
       <CardHeader>
-        <CardTitle>Health signals</CardTitle>
+        <CardTitle className="text-lg">Health signals</CardTitle>
         <CardDescription>
-          {loading || !data
-            ? 'Loading…'
-            : needsBaseline
-              ? `${data.daysOfHistory} of ${data.baselineRequiredDays} days of history collected. Trend comparisons unlock ${
-                  data.baselineReadyOn ? `on ${fullDay(data.baselineReadyOn)}` : 'once there is more data'
-                }.`
-              : `Compared against ${petName ?? 'this cat'}'s own ${data.baselineRequiredDays}-day baseline.`}
+          {/* The collecting-data explanation lives in BaselineProgress at the
+              top of the page now, so this stays short either way. */}
+          {/* isError first: a failed query is also "pending" with no data, so
+              checking loading first would label a failure as "Loading…". */}
+          {isError
+            ? 'Unavailable'
+            : loading || !data
+              ? 'Loading…'
+              : needsBaseline
+                ? 'Watching for anything that needs attention today.'
+                : `Compared against ${petName ?? 'this cat'}'s own ${data.baselineRequiredDays}-day baseline.`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {loading || !data ? (
+        {isError ? (
+          <WidgetError what="health signals" onRetry={onRetry} height="h-[180px]" />
+        ) : loading || !data ? (
           <>
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />

@@ -24,6 +24,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { WeightReading, WeightTrend } from '@/lib/api'
 import { dateTime, shortDayFromMs } from '@/lib/format'
 import { medianOverLastDays } from '@/lib/stats'
+import { ChartDataTable } from '@/components/ChartDataTable'
+import { WidgetError } from '@/components/WidgetError'
 
 const config = {
   weight: { label: 'Weight (lb)', color: 'var(--chart-1)' },
@@ -35,6 +37,8 @@ interface Props {
   petName?: string | null
   /** Baseline and clinical bands from /api/health-signals. */
   trend?: WeightTrend
+  isError?: boolean
+  onRetry?: () => void
 }
 
 /**
@@ -43,7 +47,7 @@ interface Props {
  * narrow band, and anchoring to zero would flatten the signal that matters.
  * The axis labels make the range explicit so the scale can't mislead.
  */
-export function WeightChart({ data, loading, petName, trend }: Props) {
+export function WeightChart({ data, loading, petName, trend, isError, onRetry }: Props) {
   // A numeric time axis, not a category axis. With categories Recharts picks
   // ticks by index, so several readings on one day produced repeated labels
   // ("Jul 29, Jul 29"). Positions now reflect real elapsed time.
@@ -120,9 +124,16 @@ export function WeightChart({ data, loading, petName, trend }: Props) {
         </div>
       )}
       <CardContent>
-        {loading ? (
+        {isError ? (
+          <WidgetError
+            what="weight history"
+            onRetry={onRetry}
+            height="h-[240px]"
+          />
+        ) : loading ? (
           <Skeleton className="h-[240px] w-full" />
         ) : (
+          <>
           <ChartContainer config={config} className="h-[240px] w-full">
             <AreaChart data={rows} margin={{ left: -8, right: 8, top: 4 }}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -202,6 +213,12 @@ export function WeightChart({ data, loading, petName, trend }: Props) {
               />
             </AreaChart>
           </ChartContainer>
+          <ChartDataTable
+            caption="Weight readings over time"
+            columns={['Recorded', 'Weight (lb)']}
+            rows={rows.map((r) => [dateTime(r.recordedAt), r.weight.toFixed(2)])}
+          />
+          </>
         )}
       </CardContent>
     </Card>

@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { WidgetError } from '@/components/WidgetError'
 import type { RobotEvent } from '@/lib/api'
 import { dateTime } from '@/lib/format'
 
@@ -35,11 +36,13 @@ const NOTABLE_CODES = new Set(['CD', 'DFS', 'DF1', 'DF2'])
 interface Props {
   data: RobotEvent[] | undefined
   loading: boolean
+  isError?: boolean
+  onRetry?: () => void
 }
 
 /** The table view. Also the accessible fallback for the charts above -- every
  *  event is readable as text, not only as a mark. */
-export function EventsTable({ data, loading }: Props) {
+export function EventsTable({ data, loading, isError, onRetry }: Props) {
   return (
     <Card>
       <CardHeader>
@@ -49,7 +52,9 @@ export function EventsTable({ data, loading }: Props) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {loading ? (
+        {isError ? (
+          <WidgetError what="recent activity" onRetry={onRetry} height="h-[180px]" />
+        ) : loading ? (
           <div className="space-y-2">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-9 w-full" />
@@ -66,7 +71,6 @@ export function EventsTable({ data, loading }: Props) {
                 <TableRow>
                   <TableHead>When</TableHead>
                   <TableHead>Event</TableHead>
-                  <TableHead className="text-right">Value</TableHead>
                   <TableHead className="text-right">Code</TableHead>
                 </TableRow>
               </TableHeader>
@@ -82,14 +86,18 @@ export function EventsTable({ data, loading }: Props) {
                     <TableCell className="text-muted-foreground tabular-nums whitespace-nowrap">
                       {dateTime(event.occurredAt)}
                     </TableCell>
+                    {/* Value folded in rather than given its own column:
+                        half the events have none, so the column was mostly
+                        em-dashes. */}
                     <TableCell className="font-medium">
                       {event.actionText ?? event.actionCode}
-                    </TableCell>
-                    {/* Tabular figures: a column of numbers that must align. */}
-                    <TableCell className="text-muted-foreground text-right tabular-nums whitespace-nowrap">
-                      {event.actionValue === null
-                        ? '—'
-                        : `${event.actionValue}${event.actionUnit ? ` ${event.actionUnit}` : ''}`}
+                      {event.actionValue !== null && (
+                        <span className="text-muted-foreground font-normal tabular-nums">
+                          {' · '}
+                          {event.actionValue}
+                          {event.actionUnit ? ` ${event.actionUnit}` : ''}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge
