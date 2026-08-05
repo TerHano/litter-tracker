@@ -15,7 +15,7 @@ import {
   useSummary,
   useWeights,
 } from "@/hooks/useLitterData";
-import { lbs } from "@/lib/format";
+import { dateTime, daysSinceLabel, shortDay } from "@/lib/format";
 
 export function Dashboard() {
   const robots = useRobots();
@@ -92,9 +92,19 @@ export function Dashboard() {
             loading={summary.isPending}
           />
           <StatTile
-            label="Latest weight"
-            value={lbs(s?.latestWeight)}
-            hint={pet?.breed ?? undefined}
+            label="Drawer emptied"
+            value={
+              s?.drawerEmptiedAt ? daysSinceLabel(s.drawerEmptiedAt) : "Not seen"
+            }
+            hint={
+              s?.drawerEmptiedAt
+                ? `Last emptied ${dateTime(s.drawerEmptiedAt)}`
+                : s?.stateHistoryFrom
+                  ? `No emptying since monitoring began ${shortDay(
+                      s.stateHistoryFrom.slice(0, 10),
+                    )}`
+                  : undefined
+            }
             loading={summary.isPending}
           />
           <LevelMeter
@@ -109,12 +119,6 @@ export function Dashboard() {
             polarity="high-is-bad"
             warnAt={50}
             criticalAt={80}
-            hint={
-              s?.cyclesAfterDrawerFull !== null &&
-              s?.cyclesAfterDrawerFull !== undefined
-                ? `${s.cyclesAfterDrawerFull} cycles since emptied`
-                : undefined
-            }
             loading={summary.isPending}
           />
         </section>

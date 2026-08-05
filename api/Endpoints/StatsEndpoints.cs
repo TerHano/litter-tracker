@@ -9,6 +9,11 @@ namespace LitterTracker.Api.Endpoints;
 /// every event row across the wire.</summary>
 public static class StatsEndpoints
 {
+    /// <summary>Percentage-point fall in waste drawer level that counts as an
+    /// emptying. Observed sensor noise on a real unit is a few points in both
+    /// directions, so this sits well clear of it.</summary>
+    private const int DrawerEmptiedDropPercent = 20;
+
     public static RouteGroupBuilder MapStatsEndpoints(this RouteGroupBuilder group)
     {
         group.MapGet("/stats/visits-daily", async (
@@ -179,6 +184,23 @@ public static class StatsEndpoints
                 latest_weight AS (
                     SELECT weight, recorded_at FROM pet_weight_readings
                     ORDER BY recorded_at DESC LIMIT 1
+                ),
+                -- Emptying the drawer is not reported as an event, so infer it
+                -- from the level collapsing. The threshold is deliberately far
+                -- above observed sensor noise (a few points either way, and it
+                -- drifts upward as well as down) so ordinary jitter can never
+                -- register as an emptying.
+                levels AS (
+                    SELECT observed_at, waste_drawer_level,
+                           lag(waste_drawer_level) OVER (ORDER BY observed_at, id) AS prev
+                    FROM robot_states
+                    WHERE robot_id = (SELECT id FROM target)
+                      AND waste_drawer_level IS NOT NULL
+                ),
+                emptied AS (
+                    SELECT observed_at FROM levels
+                    WHERE prev IS NOT NULL AND prev - waste_drawer_level >= @emptyDrop
+                    ORDER BY observed_at DESC LIMIT 1
                 )
                 SELECT
                     (SELECT robot_name FROM latest_state)          AS RobotName,
@@ -195,12 +217,21 @@ public static class StatsEndpoints
                     (SELECT round(avg(n)::numeric, 1)::double precision FROM visits
                      WHERE day < (now() AT TIME ZONE @tz)::date) AS SevenDayAverageVisits,
                     (SELECT weight FROM latest_weight)      AS LatestWeight,
-                    (SELECT recorded_at FROM latest_weight) AS LatestWeightAt
+                    (SELECT recorded_at FROM latest_weight) AS LatestWeightAt,
+                    (SELECT observed_at FROM emptied)       AS DrawerEmptiedAt,
+                    (SELECT min(observed_at) FROM robot_states
+                      WHERE robot_id = (SELECT id FROM target)) AS StateHistoryFrom
                 """;
 
             await using var conn = await dataSource.OpenConnectionAsync(ct);
             var row = await conn.QuerySingleOrDefaultAsync<SummaryDto>(new CommandDefinition(sql,
-                new { tz = timezone, robotId, code = EventEndpoints.CatDetectedCode },
+                new
+                {
+                    tz = timezone,
+                    robotId,
+                    code = EventEndpoints.CatDetectedCode,
+                    emptyDrop = DrawerEmptiedDropPercent,
+                },
                 cancellationToken: ct));
             return row is null ? Results.NotFound() : Results.Ok(row);
         })

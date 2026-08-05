@@ -78,3 +78,15 @@ export function rollingMean<T>(
   }
   return out
 }
+
+/** Whole days between an ISO timestamp and now, floored. Negative clamps to 0
+ *  so a clock skew never shows "-1 days ago". */
+export const daysSince = (iso: string, now: number = Date.now()) =>
+  Math.max(0, Math.floor((now - Date.parse(iso)) / 86_400_000))
+
+/** "today" / "1 day" / "6 days" -- the value half of a "days since" tile. */
+export const daysSinceLabel = (iso: string, now: number = Date.now()) => {
+  const d = daysSince(iso, now)
+  if (d === 0) return 'Today'
+  return `${d} ${d === 1 ? 'day' : 'days'}`
+}

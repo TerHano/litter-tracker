@@ -84,6 +84,10 @@ export interface Summary {
   sevenDayAverageVisits: number | null
   latestWeight: number | null
   latestWeightAt: string | null
+  /** Inferred from a sharp drop in drawer level; null when never observed. */
+  drawerEmptiedAt: string | null
+  /** Oldest state snapshot, i.e. how far back the inference can see. */
+  stateHistoryFrom: string | null
 }
 
 /** Mirrors SignalSeverity in the API. `Unknown` means "not enough history to

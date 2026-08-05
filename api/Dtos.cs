@@ -73,7 +73,14 @@ public record SummaryDto(
     int VisitsYesterday,
     double? SevenDayAverageVisits,
     double? LatestWeight,
-    DateTime? LatestWeightAt);
+    DateTime? LatestWeightAt,
+    /// <summary>When the waste drawer was last emptied, inferred from a sharp
+    /// drop in its level. Null means no emptying has been observed -- which
+    /// early on means "not seen yet", not "never emptied".</summary>
+    DateTime? DrawerEmptiedAt,
+    /// <summary>Oldest state snapshot held, so the UI can say how far back the
+    /// above inference could possibly see.</summary>
+    DateTime? StateHistoryFrom);
 
 /// <summary>Severity of a health signal. Mirrors the reserved status palette;
 /// never reused for series colors, and always rendered with an icon and a
