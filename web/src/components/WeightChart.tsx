@@ -1,3 +1,4 @@
+import { Scale } from 'lucide-react'
 import { useMemo } from 'react'
 import {
   Area,
@@ -37,6 +38,11 @@ interface Props {
   petName?: string | null
   /** Baseline and clinical bands from /api/health-signals. */
   trend?: WeightTrend
+  /** Whether the 28-day baseline actually exists. baselineMedian goes non-null
+   *  as soon as one reading predates the 7-day window, which is far too little
+   *  to anchor a clinical band -- and made the chart contradict the health
+   *  signal sitting above it. */
+  hasBaseline?: boolean
   isError?: boolean
   onRetry?: () => void
 }
@@ -47,7 +53,7 @@ interface Props {
  * narrow band, and anchoring to zero would flatten the signal that matters.
  * The axis labels make the range explicit so the scale can't mislead.
  */
-export function WeightChart({ data, loading, petName, trend, isError, onRetry }: Props) {
+export function WeightChart({ data, loading, petName, trend, hasBaseline, isError, onRetry }: Props) {
   // A numeric time axis, not a category axis. With categories Recharts picks
   // ticks by index, so several readings on one day produced repeated labels
   // ("Jul 29, Jul 29"). Positions now reflect real elapsed time.
@@ -70,14 +76,17 @@ export function WeightChart({ data, loading, petName, trend, isError, onRetry }:
 
   // Keep the warn band inside the visible range; otherwise a healthy cat's
   // chart clips the very line that gives the numbers meaning.
+  // Bands only exist once the baseline does.
+  const bands = hasBaseline ? trend : undefined
+
   const yDomain = useMemo(() => {
-    const warn = trend?.warnBelow ?? null
+    const warn = (hasBaseline ? trend?.warnBelow : null) ?? null
     return ([dataMin, dataMax]: readonly [number, number]) =>
       [
         (warn === null ? dataMin : Math.min(dataMin, warn)) - 0.15,
         dataMax + 0.3,
       ] as [number, number]
-  }, [trend?.warnBelow])
+  }, [trend?.warnBelow, hasBaseline])
 
   // Headline figures. The median window is 30 days for display, deliberately
   // wider than the 7-day median the health signals use for their clinical
@@ -94,7 +103,7 @@ export function WeightChart({ data, loading, petName, trend, isError, onRetry }:
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{petName ? `${petName}'s weight` : 'Weight'}</CardTitle>
+        <CardTitle className="flex items-center gap-2"><Scale className="text-muted-foreground size-4" aria-hidden />{petName ? `${petName}'s weight` : 'Weight'}</CardTitle>
         <CardDescription>
           {loading
             ? 'Loading…'
@@ -159,26 +168,26 @@ export function WeightChart({ data, loading, petName, trend, isError, onRetry }:
               {/* Clinical reference bands. Drawn only against a real
                   baseline -- a band anchored to seven days of data would
                   imply a precision that isn't there. */}
-              {trend?.baselineMedian != null && (
+              {bands?.baselineMedian != null && (
                 <ReferenceLine
-                  y={trend.baselineMedian}
+                  y={bands.baselineMedian}
                   stroke="var(--muted-foreground)"
                   strokeDasharray="4 4"
                   label={{
-                    value: `baseline ${trend.baselineMedian.toFixed(2)}`,
+                    value: `baseline ${bands.baselineMedian.toFixed(2)}`,
                     position: 'insideTopLeft',
                     fill: 'var(--muted-foreground)',
                     fontSize: 11,
                   }}
                 />
               )}
-              {trend?.baselineMedian != null && trend.warnBelow != null && (
+              {bands?.baselineMedian != null && bands.warnBelow != null && (
                 <ReferenceLine
-                  y={trend.warnBelow}
+                  y={bands.warnBelow}
                   stroke="var(--status-warning)"
                   strokeDasharray="4 4"
                   label={{
-                    value: `-5% ${trend.warnBelow.toFixed(2)}`,
+                    value: `-5% ${bands.warnBelow.toFixed(2)}`,
                     position: 'insideBottomLeft',
                     fill: 'var(--status-warning)',
                     fontSize: 11,

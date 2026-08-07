@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   CircleAlert,
+  HeartPulse,
   HelpCircle,
 } from 'lucide-react'
 import {
@@ -54,7 +55,7 @@ export function HealthSignalsPanel({ data, loading, petName, isError, onRetry }:
   return (
     <Card className="border-foreground/15 shadow-sm">
       <CardHeader>
-        <CardTitle className="text-lg">Health signals</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-lg"><HeartPulse className="text-muted-foreground size-4" aria-hidden />Health signals</CardTitle>
         <CardDescription>
           {/* The collecting-data explanation lives in BaselineProgress at the
               top of the page now, so this stays short either way. */}

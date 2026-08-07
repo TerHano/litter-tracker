@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   DEFAULT_CRITICAL_AT,
@@ -9,6 +10,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 interface LevelMeterProps {
   label: string
+  /** Decorative scanning aid; severity is carried by the word and the fill. */
+  icon?: ComponentType<{ className?: string }>
   /** 0-100. */
   value: number | null | undefined
   /**
@@ -31,6 +34,7 @@ interface LevelMeterProps {
  */
 export function LevelMeter({
   label,
+  icon: Icon,
   value,
   polarity,
   warnAt = DEFAULT_WARN_AT,
@@ -62,7 +66,10 @@ export function LevelMeter({
     <Card className="gap-0 py-4">
       <CardContent className="px-4">
         <div className="flex items-baseline justify-between">
-          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+            {Icon && <Icon className="size-3.5" aria-hidden />}
+            {label}
+          </p>
           {/* Severity is stated in words as well as color -- never hue alone. */}
           <span className="text-muted-foreground text-xs">{statusWord}</span>
         </div>

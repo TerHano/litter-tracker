@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -6,6 +6,9 @@ import { cn } from '@/lib/utils'
 
 interface StatTileProps {
   label: string
+  /** Decorative only -- the label always states the meaning, so the icon is
+   *  a scanning aid and never the sole carrier of information. */
+  icon?: ComponentType<{ className?: string }>
   value: ReactNode
   /** Signed change vs a named period. Omit when there's nothing to compare. */
   delta?: { value: number; label: string } | null
@@ -17,6 +20,7 @@ interface StatTileProps {
 
 export function StatTile({
   label,
+  icon: Icon,
   value,
   delta,
   direction = 'neutral',
@@ -26,7 +30,10 @@ export function StatTile({
   return (
     <Card className="gap-0 py-4">
       <CardContent className="px-4">
-        <p className="text-muted-foreground text-xs font-medium">{label}</p>
+        <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+          {Icon && <Icon className="size-3.5" aria-hidden />}
+          {label}
+        </p>
         {loading ? (
           <Skeleton className="mt-2 h-8 w-20" />
         ) : (

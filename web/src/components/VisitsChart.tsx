@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { CalendarDays } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -89,6 +90,7 @@ export function VisitsChart({ robotId, unavailable, onRetry }: Props) {
     <Card>
       <CardToolbar
         title="Visits over time"
+        icon={CalendarDays}
         description={
           failed ? (
             'Unavailable'

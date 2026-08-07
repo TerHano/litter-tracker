@@ -1,4 +1,11 @@
-import { Cat, Circle } from "lucide-react";
+import {
+  Cat,
+  Circle,
+  Container,
+  Footprints,
+  Layers,
+  Trash2,
+} from "lucide-react";
 import { BaselineProgress } from "@/components/BaselineProgress";
 import { EventsTable } from "@/components/EventsTable";
 import { HealthSignalsPanel } from "@/components/HealthSignalsPanel";
@@ -83,6 +90,7 @@ export function Dashboard() {
         >
           <StatTile
             label="Visits today"
+            icon={Footprints}
             value={s?.visitsToday ?? "--"}
             delta={visitsDelta}
             direction="neutral"
@@ -95,6 +103,7 @@ export function Dashboard() {
           />
           <StatTile
             label="Drawer emptied"
+            icon={Trash2}
             value={
               s?.drawerEmptiedAt ? daysSinceLabel(s.drawerEmptiedAt) : "Not seen"
             }
@@ -109,12 +118,14 @@ export function Dashboard() {
           />
           <LevelMeter
             label="Litter level"
+            icon={Layers}
             value={s?.litterLevel}
             polarity="low-is-bad"
             loading={summary.isPending && !summaryFailed}
           />
           <LevelMeter
             label="Waste drawer"
+            icon={Container}
             value={s?.wasteDrawerLevel}
             polarity="high-is-bad"
             warnAt={50}
@@ -150,6 +161,7 @@ export function Dashboard() {
             loading={weights.isPending}
             petName={pet?.name}
             trend={health.data?.weight}
+            hasBaseline={health.data?.hasBaseline}
             isError={weights.isError || pets.isError}
             onRetry={() => (pets.isError ? pets.refetch() : weights.refetch())}
           />

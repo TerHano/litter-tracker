@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { Clock } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   ChartContainer,
@@ -79,6 +80,7 @@ export function VisitsHourlyChart({ robotId, unavailable, onRetry }: Props) {
     <Card>
       <CardToolbar
         title="Time of day"
+        icon={Clock}
         description={failed ? 'Unavailable' : loading ? 'Loading…' : description}
         actions={
           <ChartRangeSelect

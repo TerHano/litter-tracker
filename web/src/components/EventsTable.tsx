@@ -1,3 +1,4 @@
+import { ListOrdered } from 'lucide-react'
 import {
   Card,
   CardContent,
@@ -18,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { WidgetError } from '@/components/WidgetError'
 import type { RobotEvent } from '@/lib/api'
 import { dateTime } from '@/lib/format'
+import { iconForAction } from '@/lib/eventIcons'
 
 /** Codes that mean something went wrong, as opposed to routine operation. */
 const FAULT_CODES = new Set([
@@ -46,7 +48,7 @@ export function EventsTable({ data, loading, isError, onRetry }: Props) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Recent activity</CardTitle>
+        <CardTitle className="flex items-center gap-2"><ListOrdered className="text-muted-foreground size-4" aria-hidden />Recent activity</CardTitle>
         <CardDescription>
           Raw events from the unit, newest first.
         </CardDescription>
@@ -75,7 +77,9 @@ export function EventsTable({ data, loading, isError, onRetry }: Props) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.map((event) => (
+                {data.map((event) => {
+                  const Icon = iconForAction(event.actionCode)
+                  return (
                   // Value is part of the identity now: the same code can
                   // legitimately repeat at one timestamp with different values.
                   <TableRow
@@ -90,7 +94,9 @@ export function EventsTable({ data, loading, isError, onRetry }: Props) {
                         half the events have none, so the column was mostly
                         em-dashes. */}
                     <TableCell className="font-medium">
-                      {event.actionText ?? event.actionCode}
+                      <span className="flex items-center gap-2">
+                        <Icon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                        {event.actionText ?? event.actionCode}
                       {event.actionValue !== null && (
                         <span className="text-muted-foreground font-normal tabular-nums">
                           {' · '}
@@ -98,6 +104,7 @@ export function EventsTable({ data, loading, isError, onRetry }: Props) {
                           {event.actionUnit ? ` ${event.actionUnit}` : ''}
                         </span>
                       )}
+                      </span>
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge
@@ -114,7 +121,8 @@ export function EventsTable({ data, loading, isError, onRetry }: Props) {
                       </Badge>
                     </TableCell>
                   </TableRow>
-                ))}
+                  )
+                })}
               </TableBody>
             </Table>
           </div>
