@@ -81,8 +81,8 @@ export function HealthSignalsPanel({ data, loading, petName, isError, onRetry }:
           </>
         ) : (
           <>
-            {data.signals.map((s) => (
-              <SignalRow key={s.id} signal={s} />
+            {data.signals.map((s, idx) => (
+              <SignalRow key={s.id} signal={s} index={idx} />
             ))}
             <p className="text-muted-foreground border-t pt-3 text-xs">
               These are prompts to look closer, not diagnoses. Litter box data
@@ -95,17 +95,24 @@ export function HealthSignalsPanel({ data, loading, petName, isError, onRetry }:
   )
 }
 
-function SignalRow({ signal }: { signal: HealthSignal }) {
+function SignalRow({
+  signal,
+  index,
+}: {
+  signal: HealthSignal
+  index: number
+}) {
   const s = SEVERITY[signal.severity]
   const Icon = s.icon
   const emphasize = signal.severity === 'Critical'
 
   return (
     <div
+      style={{ animationDelay: `${index * 90}ms` }}
       className={
         emphasize
-          ? 'flex gap-3 rounded-lg border border-[var(--status-critical)]/40 bg-[var(--status-critical)]/5 p-3'
-          : 'flex gap-3 rounded-lg border p-3'
+          ? 'lt-row flex gap-3 rounded-lg border border-[var(--status-critical)]/40 bg-[var(--status-critical)]/5 p-3'
+          : 'lt-row flex gap-3 rounded-lg border p-3'
       }
     >
       <Icon

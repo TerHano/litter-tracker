@@ -77,13 +77,16 @@ export function EventsTable({ data, loading, isError, onRetry }: Props) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.map((event) => {
+                {data.map((event, idx) => {
                   const Icon = iconForAction(event.actionCode)
                   return (
                   // Value is part of the identity now: the same code can
                   // legitimately repeat at one timestamp with different values.
                   <TableRow
                     key={`${event.occurredAt}-${event.actionCode}-${event.actionValue ?? ''}`}
+                  
+                    className="lt-row"
+                    style={{ animationDelay: `${Math.min(idx, 11) * 45}ms` }}
                   >
                     {/* Tabular figures: this is a column of values that must
                         align vertically. */}

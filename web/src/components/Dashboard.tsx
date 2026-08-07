@@ -84,13 +84,13 @@ export function Dashboard() {
             one-minute refetch. */}
         <IngestHealthBanner />
 
-        <div className="lt-enter" style={{ animationDelay: "40ms" }}>
+        <div className="lt-enter" style={{ animationDelay: "60ms" }}>
           <BaselineProgress data={health.data} />
         </div>
 
         <section
           className="lt-enter grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-          style={{ animationDelay: "80ms" }}
+          style={{ animationDelay: "160ms" }}
           aria-label="Current status"
         >
           <StatTile
@@ -139,7 +139,7 @@ export function Dashboard() {
           />
         </section>
 
-        <div className="lt-enter" style={{ animationDelay: "140ms" }}>
+        <div className="lt-enter" style={{ animationDelay: "260ms" }}>
         <HealthSignalsPanel
           data={health.data}
           loading={health.isPending}
@@ -151,7 +151,7 @@ export function Dashboard() {
 
         {/* Each chart owns its own range now -- the useful window differs
             per chart, so a single page-level control fit none of them well. */}
-        <div className="lt-enter" style={{ animationDelay: "200ms" }}>
+        <div className="lt-enter" style={{ animationDelay: "360ms" }}>
         <VisitsChart
           robotId={robotId}
           unavailable={robots.isError}
@@ -161,7 +161,7 @@ export function Dashboard() {
 
         <div
           className="lt-enter grid gap-6 lg:grid-cols-2"
-          style={{ animationDelay: "260ms" }}
+          style={{ animationDelay: "460ms" }}
         >
           <VisitsHourlyChart
             robotId={robotId}
@@ -179,7 +179,7 @@ export function Dashboard() {
           />
         </div>
 
-        <div className="lt-enter" style={{ animationDelay: "320ms" }}>
+        <div className="lt-enter" style={{ animationDelay: "560ms" }}>
         <EventsTable
           data={events.data}
           loading={events.isPending}
