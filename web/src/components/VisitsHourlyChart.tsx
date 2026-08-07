@@ -10,7 +10,6 @@ import {
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CardToolbar } from '@/components/CardToolbar'
-import { ChartDataTable } from '@/components/ChartDataTable'
 import { ChartRangeSelect } from '@/components/ChartRangeSelect'
 import { WidgetError } from '@/components/WidgetError'
 import { useVisitsHourly } from '@/hooks/useLitterData'
@@ -100,7 +99,6 @@ export function VisitsHourlyChart({ robotId, unavailable, onRetry }: Props) {
         ) : loading ? (
           <Skeleton className="h-[220px] w-full" />
         ) : (
-          <>
           <ChartContainer config={config} className="h-[220px] w-full">
             <BarChart data={data} margin={{ left: -16, right: 8, top: 4 }}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -146,15 +144,6 @@ export function VisitsHourlyChart({ robotId, unavailable, onRetry }: Props) {
               />
             </BarChart>
           </ChartContainer>
-          <ChartDataTable
-            caption="Cat visits by hour of day"
-            columns={['Hour', 'Visits']}
-            rows={(data ?? []).map((r) => [
-              `${hourLabel(r.hour)} – ${hourLabel((r.hour + 1) % 24)}`,
-              r.visits,
-            ])}
-          />
-          </>
         )}
       </CardContent>
     </Card>

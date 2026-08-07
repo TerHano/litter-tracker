@@ -25,7 +25,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { WeightReading, WeightTrend } from '@/lib/api'
 import { dateTime, shortDayFromMs } from '@/lib/format'
 import { medianOverLastDays } from '@/lib/stats'
-import { ChartDataTable } from '@/components/ChartDataTable'
 import { WidgetError } from '@/components/WidgetError'
 
 const config = {
@@ -142,7 +141,6 @@ export function WeightChart({ data, loading, petName, trend, hasBaseline, isErro
         ) : loading ? (
           <Skeleton className="h-[240px] w-full" />
         ) : (
-          <>
           <ChartContainer config={config} className="h-[240px] w-full">
             <AreaChart data={rows} margin={{ left: -8, right: 8, top: 4 }}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -222,12 +220,6 @@ export function WeightChart({ data, loading, petName, trend, hasBaseline, isErro
               />
             </AreaChart>
           </ChartContainer>
-          <ChartDataTable
-            caption="Weight readings over time"
-            columns={['Recorded', 'Weight (lb)']}
-            rows={rows.map((r) => [dateTime(r.recordedAt), r.weight.toFixed(2)])}
-          />
-          </>
         )}
       </CardContent>
     </Card>

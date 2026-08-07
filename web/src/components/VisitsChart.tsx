@@ -22,7 +22,6 @@ import {
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CardToolbar } from '@/components/CardToolbar'
-import { ChartDataTable } from '@/components/ChartDataTable'
 import { ChartRangeSelect } from '@/components/ChartRangeSelect'
 import { WidgetError } from '@/components/WidgetError'
 import { useVisitsDaily, useVisitsWeekly } from '@/hooks/useLitterData'
@@ -183,8 +182,7 @@ function DayChart({
   if (loading) return <Skeleton className="h-[260px] w-full" />
 
   return (
-    <>
-      <ChartContainer config={dayConfig} className="h-[260px] w-full">
+    <ChartContainer config={dayConfig} className="h-[260px] w-full">
         <ComposedChart data={rows} margin={{ left: -16, right: 8, top: 4 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
@@ -229,17 +227,7 @@ function DayChart({
             />
           )}
         </ComposedChart>
-      </ChartContainer>
-      <ChartDataTable
-        caption="Cat visits per day"
-        columns={hasMean ? ['Day', 'Visits', `${MEAN_WINDOW}-day avg`] : ['Day', 'Visits']}
-        rows={rows.map((r) =>
-          hasMean
-            ? [fullDay(r.day), r.visits, r.mean ?? '—']
-            : [fullDay(r.day), r.visits],
-        )}
-      />
-    </>
+    </ChartContainer>
   )
 }
 
@@ -291,8 +279,7 @@ function WeekChart({
   const rows = data ?? []
 
   return (
-    <>
-      <ChartContainer config={weekConfig} className="h-[260px] w-full">
+    <ChartContainer config={weekConfig} className="h-[260px] w-full">
         <BarChart data={rows} margin={{ left: -16, right: 8, top: 4 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
@@ -343,16 +330,6 @@ function WeekChart({
             ))}
           </Bar>
         </BarChart>
-      </ChartContainer>
-      <ChartDataTable
-        caption="Cat visits per calendar week"
-        columns={['Week of', 'Visits', 'Days covered']}
-        rows={rows.map((r) => [
-          fullDay(r.weekStart),
-          r.visits,
-          r.isPartial ? `${r.daysCovered} (partial)` : '7',
-        ])}
-      />
-    </>
+    </ChartContainer>
   )
 }
