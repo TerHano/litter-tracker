@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { useChangeKey } from '@/hooks/useMotion'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   DEFAULT_CRITICAL_AT,
@@ -43,6 +44,7 @@ export function LevelMeter({
   loading,
 }: LevelMeterProps) {
   const pct = value === null || value === undefined ? null : Math.max(0, Math.min(100, value))
+  const changeKey = useChangeKey(pct === null ? null : Math.round(pct))
 
   // Severity is derived from the value, so the color and the words below can
   // never disagree.
@@ -63,7 +65,7 @@ export function LevelMeter({
   }[severity]
 
   return (
-    <Card className="gap-0 py-4">
+    <Card className="gap-0 py-4 transition-shadow duration-200 hover:shadow-md">
       <CardContent className="px-4">
         <div className="flex items-baseline justify-between">
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
@@ -77,7 +79,10 @@ export function LevelMeter({
         {loading ? (
           <Skeleton className="mt-2 h-8 w-16" />
         ) : (
-          <p className="mt-1 text-3xl font-semibold tracking-tight">
+          <p
+            key={changeKey}
+            className="lt-changed mt-1 text-3xl font-semibold tracking-tight"
+          >
             {pct === null ? '--' : `${Math.round(pct)}%`}
           </p>
         )}

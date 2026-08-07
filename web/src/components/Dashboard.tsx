@@ -80,12 +80,17 @@ export function Dashboard() {
           </div>
         </header>
 
+        {/* Entrance stagger. Mount-only -- nothing here replays on the
+            one-minute refetch. */}
         <IngestHealthBanner />
 
-        <BaselineProgress data={health.data} />
+        <div className="lt-enter" style={{ animationDelay: "40ms" }}>
+          <BaselineProgress data={health.data} />
+        </div>
 
         <section
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="lt-enter grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          style={{ animationDelay: "80ms" }}
           aria-label="Current status"
         >
           <StatTile
@@ -134,6 +139,7 @@ export function Dashboard() {
           />
         </section>
 
+        <div className="lt-enter" style={{ animationDelay: "140ms" }}>
         <HealthSignalsPanel
           data={health.data}
           loading={health.isPending}
@@ -141,16 +147,22 @@ export function Dashboard() {
           isError={health.isError || robots.isError}
           onRetry={() => (robots.isError ? robots.refetch() : health.refetch())}
         />
+        </div>
 
         {/* Each chart owns its own range now -- the useful window differs
             per chart, so a single page-level control fit none of them well. */}
+        <div className="lt-enter" style={{ animationDelay: "200ms" }}>
         <VisitsChart
           robotId={robotId}
           unavailable={robots.isError}
           onRetry={() => robots.refetch()}
         />
+        </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div
+          className="lt-enter grid gap-6 lg:grid-cols-2"
+          style={{ animationDelay: "260ms" }}
+        >
           <VisitsHourlyChart
             robotId={robotId}
             unavailable={robots.isError}
@@ -167,12 +179,14 @@ export function Dashboard() {
           />
         </div>
 
+        <div className="lt-enter" style={{ animationDelay: "320ms" }}>
         <EventsTable
           data={events.data}
           loading={events.isPending}
           isError={events.isError || robots.isError}
           onRetry={() => (robots.isError ? robots.refetch() : events.refetch())}
         />
+        </div>
       </div>
     </div>
   );

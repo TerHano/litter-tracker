@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useChangeKey } from '@/hooks/useMotion'
 import { cn } from '@/lib/utils'
 
 interface StatTileProps {
@@ -27,8 +28,12 @@ export function StatTile({
   hint,
   loading,
 }: StatTileProps) {
+  // Keyed remount replays the CSS animation; the key only advances when the
+  // rendered value differs, so a poll returning the same number stays still.
+  const changeKey = useChangeKey(loading ? null : String(value))
+
   return (
-    <Card className="gap-0 py-4">
+    <Card className="gap-0 py-4 transition-shadow duration-200 hover:shadow-md">
       <CardContent className="px-4">
         <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
           {Icon && <Icon className="size-3.5" aria-hidden />}
@@ -39,7 +44,12 @@ export function StatTile({
         ) : (
           // Proportional figures: tabular-nums makes a large standalone number
           // look loose. Tabular is for columns, not display values.
-          <p className="mt-1 text-3xl font-semibold tracking-tight">{value}</p>
+          <p
+            key={changeKey}
+            className="lt-changed mt-1 text-3xl font-semibold tracking-tight"
+          >
+            {value}
+          </p>
         )}
         {!loading && delta && <Delta {...delta} direction={direction} />}
         {!loading && hint && (
