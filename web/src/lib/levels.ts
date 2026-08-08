@@ -32,3 +32,18 @@ export function levelSeverity(
   if (bad >= warnAt) return 'warning'
   return 'ok'
 }
+
+/**
+ * Bar width cap that scales with how many bars there are.
+ *
+ * A fixed cap of 24px looked broken with few data points: five bars across a
+ * 1000px chart filled about a tenth of each slot, reading as an empty chart
+ * rather than a sparse one. Wide bars for few categories, thin for many.
+ */
+export function barSizeFor(count: number): number {
+  if (count <= 3) return 72
+  if (count <= 7) return 56
+  if (count <= 14) return 40
+  if (count <= 31) return 24
+  return 16
+}

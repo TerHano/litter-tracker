@@ -1,13 +1,7 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Clock } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   ChartContainer,
   ChartTooltip,
@@ -15,10 +9,13 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
+import { CardToolbar } from '@/components/CardToolbar'
 import { ChartRangeSelect } from '@/components/ChartRangeSelect'
+import { WidgetError } from '@/components/WidgetError'
 import { useVisitsHourly } from '@/hooks/useLitterData'
 import type { HourlyVisits } from '@/lib/api'
 import { hourLabel, hourTick } from '@/lib/format'
+import { barSizeFor } from '@/lib/levels'
 
 const config = {
   visits: { label: 'Visits', color: 'var(--chart-1)' },
@@ -33,6 +30,9 @@ const RANGES = [
 
 interface Props {
   robotId: string | undefined
+  /** See VisitsChart: the root query failed, so this will never load. */
+  unavailable?: boolean
+  onRetry?: () => void
 }
 
 /** Naming a single "busiest hour" is wrong whenever several hours tie -- and
@@ -65,30 +65,38 @@ function describePeak(data: HourlyVisits[] | undefined, days: number): string {
 
 /** Single series comparing magnitude across a fixed set of buckets. One hue,
  *  no legend -- the title names the series. */
-export function VisitsHourlyChart({ robotId }: Props) {
+export function VisitsHourlyChart({ robotId, unavailable, onRetry }: Props) {
   // A time-of-day histogram wants as much history as it can get, so this one
   // defaults wider than the visits chart.
   const [range, setRange] = useState('30')
   const days = Number(range)
-  const { data, isPending: loading } = useVisitsHourly(robotId, days)
+  const query = useVisitsHourly(robotId, days)
+  const { data, isPending: loading } = query
+  const failed = unavailable || query.isError
   const description = describePeak(data, days)
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Time of day</CardTitle>
-        <CardDescription>{loading ? 'Loading…' : description}</CardDescription>
-        <CardAction>
+      <CardToolbar
+        title="Time of day"
+        icon={Clock}
+        description={failed ? 'Unavailable' : loading ? 'Loading…' : description}
+        actions={
           <ChartRangeSelect
             label="Time range"
             value={range}
             onChange={setRange}
             options={RANGES}
           />
-        </CardAction>
-      </CardHeader>
+        }
+      />
       <CardContent>
-        {loading ? (
+        {failed ? (
+          <WidgetError
+            what="time-of-day data"
+            onRetry={unavailable ? onRetry : () => query.refetch()}
+          />
+        ) : loading ? (
           <Skeleton className="h-[220px] w-full" />
         ) : (
           <ChartContainer config={config} className="h-[220px] w-full">
@@ -131,7 +139,7 @@ export function VisitsHourlyChart({ robotId }: Props) {
                 dataKey="visits"
                 fill="var(--color-visits)"
                 radius={[4, 4, 0, 0]}
-                maxBarSize={24}
+                maxBarSize={barSizeFor((data ?? []).length)}
                 isAnimationActive={false}
               />
             </BarChart>
