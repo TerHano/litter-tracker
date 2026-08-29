@@ -84,7 +84,48 @@ public record SummaryDto(
     DateTime? DrawerEmptiedAt,
     /// <summary>Oldest state snapshot held, so the UI can say how far back the
     /// above inference could possibly see.</summary>
-    DateTime? StateHistoryFrom);
+    DateTime? StateHistoryFrom,
+    /// <summary>Lifetime clean cycles, read off the unit's own odometer -- so
+    /// it counts cycles run before this project started collecting.</summary>
+    int? CycleCount,
+    /// <summary>Whisker's "scoops saved" counter. Tracks cycle count on current
+    /// firmware, so it is only worth showing when the two disagree.</summary>
+    int? ScoopsSavedCount,
+    int CyclesLastSevenDays,
+    /// <summary>When the unit was set up, i.e. what the odometer counts from.</summary>
+    DateTime? SetupDate);
+
+/// <summary>Where a drawer fill rate was measured. The distinction is the
+/// point: a rate from previous fills is a weaker claim than one measured since
+/// the last emptying, and the UI must not present them identically.</summary>
+public enum FillRateBasis
+{
+    /// <summary>No usable rate. Every projection field is null.</summary>
+    None,
+    CurrentCycle,
+    PriorCycles,
+}
+
+/// <summary>When the waste drawer will need emptying, from the slope of its
+/// level against time. Emptying is never reported as an event, so both the
+/// cycle boundaries and the rate are inferred from the level history.</summary>
+public record DrawerForecastDto(
+    double? CurrentLevel,
+    DateTime? ObservedAt,
+    /// <summary>Null when no emptying has been observed -- the current fill
+    /// was already in progress when collection started.</summary>
+    DateTime? LastEmptiedAt,
+    double? PercentPerDay,
+    FillRateBasis Basis,
+    /// <summary>Readings behind the current cycle, so the UI can show how
+    /// thin the evidence is.</summary>
+    int SamplePoints,
+    double? SpanHours,
+    DateTime? FullAt,
+    double? DaysUntilFull,
+    /// <summary>One sentence on where the rate came from, or why there isn't
+    /// one. Always populated.</summary>
+    string Note);
 
 /// <summary>Severity of a health signal. Mirrors the reserved status palette;
 /// never reused for series colors, and always rendered with an icon and a

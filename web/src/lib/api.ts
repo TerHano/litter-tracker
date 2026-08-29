@@ -91,6 +91,33 @@ export interface Summary {
   drawerEmptiedAt: string | null
   /** Oldest state snapshot, i.e. how far back the inference can see. */
   stateHistoryFrom: string | null
+  /** Lifetime cycles from the unit's own odometer -- includes cycles run
+   *  before this project started collecting. */
+  cycleCount: number | null
+  /** Tracks cycleCount on current firmware; only worth showing when they
+   *  disagree. */
+  scoopsSavedCount: number | null
+  cyclesLastSevenDays: number
+  setupDate: string | null
+}
+
+/** Where a fill rate was measured. `PriorCycles` is a weaker claim than
+ *  `CurrentCycle` and must not be presented as equivalent. */
+export type FillRateBasis = 'None' | 'CurrentCycle' | 'PriorCycles'
+
+export interface DrawerForecast {
+  currentLevel: number | null
+  observedAt: string | null
+  /** Null when no emptying has been observed yet. */
+  lastEmptiedAt: string | null
+  percentPerDay: number | null
+  basis: FillRateBasis
+  samplePoints: number
+  spanHours: number | null
+  fullAt: string | null
+  daysUntilFull: number | null
+  /** One sentence on where the rate came from, or why there isn't one. */
+  note: string
 }
 
 /** Mirrors SignalSeverity in the API. `Unknown` means "not enough history to
@@ -208,6 +235,9 @@ export const api = {
     opts: { robotId?: string; tz?: string } = {},
     signal?: AbortSignal,
   ) => get<HealthSignals>(`/api/health-signals${qs(opts)}`, signal),
+
+  drawerForecast: (opts: { robotId?: string } = {}, signal?: AbortSignal) =>
+    get<DrawerForecast>(`/api/stats/drawer-forecast${qs(opts)}`, signal),
 
   visitsHourly: (
     opts: { robotId?: string; days?: number; tz?: string } = {},

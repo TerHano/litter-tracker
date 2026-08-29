@@ -43,6 +43,11 @@ public static class EventEndpoints
     /// <summary>The event that marks one visit by the cat.</summary>
     public const string CatDetectedCode = "CD";
 
+    /// <summary>One completed clean cycle. Counted rather than read off the
+    /// unit's own <c>cycle_count</c> odometer, because that only tells you the
+    /// lifetime total -- this is what gives a rate over a window.</summary>
+    public const string CleanCycleCompleteCode = "CCC";
+
     public static RouteGroupBuilder MapEventEndpoints(this RouteGroupBuilder group)
     {
         group.MapGet("/robots/{robotId}/events", async (
