@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // db + ingester in Docker; api and web run on the host so both are
+      // debuggable. Matches the topology web/vite.config.ts assumes.
+      "label": "dev: infra up",
+      "type": "shell",
+      "command": "docker compose up -d db ingester",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "api: build",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/api/LitterTracker.Api.csproj",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      // Background task: stays running, and reports "done" to VS Code as soon
+      // as Vite prints its ready line so the launch can proceed.
+      "label": "web: dev server",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^$",
+          "file": 1,
+          "location": 2,
+          "message": 3
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*VITE.*",
+          "endsPattern": ".*Local:.*"
+        }
+      },
+      "presentation": { "group": "dev", "panel": "dedicated" }
+    },
+    {
+      "label": "dev: start web stack",
+      "dependsOrder": "sequence",
+      "dependsOn": ["dev: infra up", "web: dev server"],
+      "problemMatcher": []
+    }
+  ]
+}
