@@ -31,6 +31,17 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 
+// The stats and health-signal aggregates are the expensive queries here, and
+// the dashboard polls them. The ingester only writes every few minutes, so a
+// short window costs nothing in freshness.
+builder.Services.AddOutputCache(options =>
+    options.AddPolicy(StatsEndpoints.AggregateCachePolicy, policy => policy
+        .Expire(TimeSpan.FromSeconds(60))
+        // CORS headers are already on the response by the time the cache
+        // captures it, so without this one origin could be served another's
+        // Access-Control-Allow-Origin out of the cache.
+        .SetVaryByHeader("Origin")));
+
 const string CorsPolicy = "frontend";
 builder.Services.AddCors(options => options.AddPolicy(CorsPolicy, policy =>
 {
@@ -44,6 +55,9 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors(CorsPolicy);
+// Must follow UseCors: the cache has to capture a response that already
+// carries its CORS headers.
+app.UseOutputCache();
 
 if (app.Environment.IsDevelopment())
 {

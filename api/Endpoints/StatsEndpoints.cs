@@ -9,6 +9,11 @@ namespace LitterTracker.Api.Endpoints;
 /// every event row across the wire.</summary>
 public static class StatsEndpoints
 {
+    /// <summary>Output cache policy applied to the aggregate endpoints, defined
+    /// in <c>Program.cs</c>. Shared with <see cref="HealthSignalsEndpoints"/>,
+    /// which is aggregate work of the same shape.</summary>
+    internal const string AggregateCachePolicy = "aggregates";
+
     /// <summary>Percentage-point fall in waste drawer level that counts as an
     /// emptying. Observed sensor noise on a real unit is a few points in both
     /// directions, so this sits well clear of it.</summary>
@@ -71,7 +76,8 @@ public static class StatsEndpoints
                 new DailyVisitsDto(DateOnly.FromDateTime(r.Day), r.Visits)));
         })
             .WithName("GetDailyVisits")
-            .WithSummary("Cat visits per day, zero-filled, in the given timezone.");
+            .WithSummary("Cat visits per day, zero-filled, in the given timezone.")
+            .CacheOutput(AggregateCachePolicy);
 
         group.MapGet("/stats/visits-weekly", async (
             string? robotId,
@@ -147,7 +153,8 @@ public static class StatsEndpoints
                 r.DaysCovered < 7)));
         })
             .WithName("GetWeeklyVisits")
-            .WithSummary("Total visits per calendar week (Sunday start), flagging partial weeks.");
+            .WithSummary("Total visits per calendar week (Sunday start), flagging partial weeks.")
+            .CacheOutput(AggregateCachePolicy);
 
         group.MapGet("/stats/summary", async (
             string? robotId,
@@ -236,7 +243,8 @@ public static class StatsEndpoints
             return row is null ? Results.NotFound() : Results.Ok(row);
         })
             .WithName("GetSummary")
-            .WithSummary("Dashboard header: current state, visits today vs baseline, latest weight.");
+            .WithSummary("Dashboard header: current state, visits today vs baseline, latest weight.")
+            .CacheOutput(AggregateCachePolicy);
 
         group.MapGet("/stats/visits-hourly", async (
             string? robotId,
@@ -270,7 +278,8 @@ public static class StatsEndpoints
             return Results.Ok(rows);
         })
             .WithName("GetHourlyVisits")
-            .WithSummary("Visit distribution by hour of day -- reveals the cat's routine.");
+            .WithSummary("Visit distribution by hour of day -- reveals the cat's routine.")
+            .CacheOutput(AggregateCachePolicy);
 
         return group;
     }
