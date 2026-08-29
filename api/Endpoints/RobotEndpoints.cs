@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using LitterTracker.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,7 +41,7 @@ public static class RobotEndpoints
             return Results.Ok(await query
                 .OrderByDescending(s => s.ObservedAt)
                 .Take(Paging.Clamp(limit))
-                .Select(s => ToDto(s))
+                .Select(ToDto)
                 .ToListAsync(ct));
         })
             .WithName("GetStates")
@@ -54,14 +55,19 @@ public static class RobotEndpoints
             .Where(s => s.RobotId == robotId)
             .OrderByDescending(s => s.ObservedAt)
             .ThenByDescending(s => s.Id)
-            .Select(s => ToDto(s));
+            .Select(ToDto);
 
-    private static RobotStateDto ToDto(Models.RobotState s) => new(
-        s.ObservedAt, s.StatusCode, s.StatusText, s.IsOnline, s.IsSleeping,
-        s.LitterLevel, s.LitterLevelCalculated, s.LitterLevelState,
-        s.WasteDrawerLevel, s.IsWasteDrawerFull, s.CycleCount,
-        s.CyclesAfterDrawerFull, s.CycleCapacity, s.ScoopsSavedCount,
-        s.PetWeight, s.PowerStatus, s.Firmware);
+    /// <summary>An expression, not a method: EF can only translate the former
+    /// into a SELECT column list. Written as a method it becomes a client-side
+    /// call, and every row arrives whole -- including the raw jsonb payload
+    /// this DTO never reads.</summary>
+    private static readonly Expression<Func<Models.RobotState, RobotStateDto>> ToDto = s =>
+        new RobotStateDto(
+            s.ObservedAt, s.StatusCode, s.StatusText, s.IsOnline, s.IsSleeping,
+            s.LitterLevel, s.LitterLevelCalculated, s.LitterLevelState,
+            s.WasteDrawerLevel, s.IsWasteDrawerFull, s.CycleCount,
+            s.CyclesAfterDrawerFull, s.CycleCapacity, s.ScoopsSavedCount,
+            s.PetWeight, s.PowerStatus, s.Firmware);
 }
 
 public static class Paging
