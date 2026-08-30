@@ -4,9 +4,12 @@ import {
   Container,
   Footprints,
   Layers,
+  LogOut,
+  Recycle,
   Trash2,
 } from "lucide-react";
 import { BaselineProgress } from "@/components/BaselineProgress";
+import { DrawerForecastTile } from "@/components/DrawerForecastTile";
 import { EventsTable } from "@/components/EventsTable";
 import { HealthSignalsPanel } from "@/components/HealthSignalsPanel";
 import { IngestHealthBanner } from "@/components/IngestHealthBanner";
@@ -15,7 +18,10 @@ import { StatTile } from "@/components/StatTile";
 import { VisitsChart } from "@/components/VisitsChart";
 import { VisitsHourlyChart } from "@/components/VisitsHourlyChart";
 import { WeightChart } from "@/components/WeightChart";
+import { Button } from "@/components/ui/button";
+import { useSession, useSignOut } from "@/hooks/useAuth";
 import {
+  useDrawerForecast,
   useEvents,
   useHealthSignals,
   usePets,
@@ -23,9 +29,16 @@ import {
   useSummary,
   useWeights,
 } from "@/hooks/useLitterData";
-import { dateTime, daysSinceLabel, shortDay } from "@/lib/format";
+import {
+  dateTime,
+  daysSinceLabel,
+  monthDayYear,
+  shortDay,
+} from "@/lib/format";
 
 export function Dashboard() {
+  const session = useSession();
+  const signOut = useSignOut();
   const robots = useRobots();
   const pets = usePets();
   const robotId = robots.data?.[0]?.id;
@@ -35,6 +48,7 @@ export function Dashboard() {
   const weights = useWeights(pet?.id);
   const events = useEvents(robotId);
   const health = useHealthSignals(robotId);
+  const drawer = useDrawerForecast(robotId);
 
   const summaryFailed = summary.isError || robots.isError;
   const s = summary.data;
@@ -44,6 +58,14 @@ export function Dashboard() {
           value: s.visitsToday - s.sevenDayAverageVisits,
           label: "vs 7-day avg",
         }
+      : null;
+
+  // Whisker's scoops-saved counter tracks the cycle count exactly on current
+  // firmware. Showing the same number twice reads as a bug, so it only earns
+  // its place in the caption when the two have diverged.
+  const scoopsSaved =
+    s && s.scoopsSavedCount !== null && s.scoopsSavedCount !== s.cycleCount
+      ? s.scoopsSavedCount
       : null;
 
   return (
@@ -78,6 +100,19 @@ export function Dashboard() {
               )}
             </div>
           </div>
+
+          {/* Absent when the API runs with no password configured, which it
+              only does in development -- there would be nothing to sign out of. */}
+          {session.data?.authRequired && (
+            <Button
+              variant="ghost"
+              onClick={() => signOut.mutate()}
+              disabled={signOut.isPending}
+            >
+              <LogOut data-icon="inline-start" aria-hidden />
+              Sign out
+            </Button>
+          )}
         </header>
 
         {/* Entrance stagger. Mount-only -- nothing here replays on the
@@ -88,8 +123,10 @@ export function Dashboard() {
           <BaselineProgress data={health.data} />
         </div>
 
+        {/* Three across rather than four: six tiles fill two even rows, where
+            four columns would leave a ragged pair stranded on the second. */}
         <section
-          className="lt-enter grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="lt-enter grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
           style={{ animationDelay: "160ms" }}
           aria-label="Current status"
         >
@@ -102,6 +139,23 @@ export function Dashboard() {
             hint={
               health.data?.frequency.baselineMeanPerDay != null
                 ? `Baseline ${health.data.frequency.baselineMeanPerDay.toFixed(1)}/day`
+                : undefined
+            }
+            loading={summary.isPending && !summaryFailed}
+          />
+          <StatTile
+            label="Clean cycles"
+            icon={Recycle}
+            value={s?.cycleCount?.toLocaleString() ?? "--"}
+            delta={
+              s ? { value: s.cyclesLastSevenDays, label: "in the last 7 days" } : null
+            }
+            direction="neutral"
+            hint={
+              // The odometer is the unit's own lifetime count, so it reaches
+              // back past the start of collection to setup day.
+              s?.setupDate
+                ? `${scoopsSaved ? `${scoopsSaved.toLocaleString()} scoops saved · ` : ""}Since ${monthDayYear(s.setupDate)}`
                 : undefined
             }
             loading={summary.isPending && !summaryFailed}
@@ -136,6 +190,10 @@ export function Dashboard() {
             warnAt={50}
             criticalAt={80}
             loading={summary.isPending && !summaryFailed}
+          />
+          <DrawerForecastTile
+            data={drawer.data}
+            loading={drawer.isPending && !drawer.isError}
           />
         </section>
 

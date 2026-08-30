@@ -1,0 +1,46 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API (.NET)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "api: build",
+      "program": "${workspaceFolder}/api/bin/Debug/net9.0/LitterTracker.Api.dll",
+      "cwd": "${workspaceFolder}/api",
+      "stopAtEntry": false,
+      "console": "internalConsole",
+      // ConnectionStrings__Litter and DisplayTimeZone come from the gitignored
+      // .env, so no secrets live in this committed file.
+      "envFile": "${workspaceFolder}/.env",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5020"
+      },
+      "serverReadyAction": {
+        "action": "startDebugging",
+        "pattern": "Now listening on:\\s+(https?://\\S+)",
+        "name": "Web (Chrome)"
+      }
+    },
+    {
+      "name": "Web (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/web/src",
+      "sourceMaps": true,
+      "presentation": { "hidden": true, "group": "", "order": 99 }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Dev: API + Web",
+      // Brings up db + ingester in Docker and the Vite dev server, then
+      // launches the API under the debugger. Vite proxies /api to :5020.
+      "preLaunchTask": "dev: start web stack",
+      "configurations": ["API (.NET)"],
+      "stopAll": true
+    }
+  ]
+}

@@ -1,3 +1,7 @@
+# Project name pinned rather than inferred from the directory, so the volume
+# and container names are the same on the server as they are locally.
+name: litter-tracker
+
 services:
   db:
     image: postgres:17-alpine
@@ -47,9 +51,20 @@ services:
       ConnectionStrings__Litter: "Host=db;Port=5432;Database=${POSTGRES_DB:-litter};Username=${POSTGRES_USER:-litter};Password=${POSTGRES_PASSWORD}"
       DisplayTimeZone: ${DISPLAY_TIMEZONE:-America/New_York}
       AllowedOrigins__0: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      # The dashboard password, hashed. Generate with
+      # `dotnet run --project api -- hash-password`. Not marked required here:
+      # compose interpolates the whole file on every invocation, so a `:?` would
+      # also block `docker compose up db ingester`, which needs no password.
+      # AuthOptions refuses to start in Production without it instead.
+      Auth__PasswordHash: ${AUTH_PASSWORD_HASH:-}
       ASPNETCORE_ENVIRONMENT: Production
-    # Localhost-only, same as Postgres. Put a reverse proxy (Caddy/nginx) in
-    # front of this when the frontend needs to reach it from outside.
+    volumes:
+      # Session-cookie signing keys. Without this every rebuild issues a new
+      # key ring and silently signs everyone out.
+      - apikeys:/keys
+    # Localhost-only, same as Postgres, and reset away entirely in
+    # docker-compose.prod.yml -- nginx reaches the API over the compose network,
+    # so this exists only for debugging a local stack.
     ports:
       - "127.0.0.1:${API_HOST_PORT:-8080}:8080"
 
@@ -62,8 +77,13 @@ services:
       - api
     # nginx proxies /api and /health to the api container, so the browser only
     # ever talks to this origin and CORS never enters the picture in production.
+    #
+    # This is the whole public surface of the stack: the host's Caddy terminates
+    # TLS and reverse-proxies to this port. Bound to localhost so nothing but
+    # Caddy can reach it.
     ports:
       - "127.0.0.1:${WEB_HOST_PORT:-3000}:80"
 
 volumes:
   pgdata:
+  apikeys:

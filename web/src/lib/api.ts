@@ -91,6 +91,33 @@ export interface Summary {
   drawerEmptiedAt: string | null
   /** Oldest state snapshot, i.e. how far back the inference can see. */
   stateHistoryFrom: string | null
+  /** Lifetime cycles from the unit's own odometer -- includes cycles run
+   *  before this project started collecting. */
+  cycleCount: number | null
+  /** Tracks cycleCount on current firmware; only worth showing when they
+   *  disagree. */
+  scoopsSavedCount: number | null
+  cyclesLastSevenDays: number
+  setupDate: string | null
+}
+
+/** Where a fill rate was measured. `PriorCycles` is a weaker claim than
+ *  `CurrentCycle` and must not be presented as equivalent. */
+export type FillRateBasis = 'None' | 'CurrentCycle' | 'PriorCycles'
+
+export interface DrawerForecast {
+  currentLevel: number | null
+  observedAt: string | null
+  /** Null when no emptying has been observed yet. */
+  lastEmptiedAt: string | null
+  percentPerDay: number | null
+  basis: FillRateBasis
+  samplePoints: number
+  spanHours: number | null
+  fullAt: string | null
+  daysUntilFull: number | null
+  /** One sentence on where the rate came from, or why there isn't one. */
+  note: string
 }
 
 /** Mirrors SignalSeverity in the API. `Unknown` means "not enough history to
@@ -142,11 +169,33 @@ export interface IngestHealth {
   isStale: boolean
 }
 
+/** Session state from /api/auth/session. `authRequired` is false only when the
+ *  API runs with no password configured, which it refuses to do in production. */
+export interface Session {
+  authRequired: boolean
+  authenticated: boolean
+}
+
 /** Base URL. Empty in dev so Vite's proxy handles it on the same origin. */
 const BASE = import.meta.env.VITE_API_BASE ?? ''
 
 async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { signal })
+  // Explicit rather than relying on fetch's default: every request here has to
+  // carry the session cookie, and that is worth stating.
+  const res = await fetch(`${BASE}${path}`, { signal, credentials: 'same-origin' })
+  if (!res.ok) {
+    throw new ApiError(res.status, `${path} returned ${res.status}`)
+  }
+  return (await res.json()) as T
+}
+
+async function post<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
   if (!res.ok) {
     throw new ApiError(res.status, `${path} returned ${res.status}`)
   }
@@ -175,6 +224,14 @@ const qs = (params: Record<string, string | number | undefined>) => {
 }
 
 export const api = {
+  session: (signal?: AbortSignal) => get<Session>('/api/auth/session', signal),
+
+  /** Throws ApiError 401 for a wrong password and 429 once the API's login
+   *  rate limit trips -- both are expected outcomes the login form renders. */
+  login: (password: string) => post<Session>('/api/auth/login', { password }),
+
+  logout: () => post<Session>('/api/auth/logout'),
+
   robots: (signal?: AbortSignal) => get<Robot[]>('/api/robots', signal),
 
   currentState: (robotId: string, signal?: AbortSignal) =>
@@ -209,6 +266,9 @@ export const api = {
     signal?: AbortSignal,
   ) => get<HealthSignals>(`/api/health-signals${qs(opts)}`, signal),
 
+  drawerForecast: (opts: { robotId?: string } = {}, signal?: AbortSignal) =>
+    get<DrawerForecast>(`/api/stats/drawer-forecast${qs(opts)}`, signal),
+
   visitsHourly: (
     opts: { robotId?: string; days?: number; tz?: string } = {},
     signal?: AbortSignal,
@@ -217,7 +277,10 @@ export const api = {
   /** Returns 503 with a body when ingest is stale, which is a real answer
    *  rather than an error -- so this one reads the body either way. */
   ingestHealth: async (signal?: AbortSignal): Promise<IngestHealth> => {
-    const res = await fetch(`${BASE}/health/ingest`, { signal })
+    const res = await fetch(`${BASE}/health/ingest`, {
+      signal,
+      credentials: 'same-origin',
+    })
     if (res.status !== 200 && res.status !== 503) {
       throw new ApiError(res.status, `/health/ingest returned ${res.status}`)
     }

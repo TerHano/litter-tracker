@@ -99,7 +99,8 @@ public static class HealthSignalsEndpoints
                 signals));
         })
             .WithName("GetHealthSignals")
-            .WithSummary("Derived health signals: visit clustering, weight trend, frequency drift.");
+            .WithSummary("Derived health signals: visit clustering, weight trend, frequency drift.")
+            .CacheOutput(StatsEndpoints.AggregateCachePolicy);
 
         return group;
     }

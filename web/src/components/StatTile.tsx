@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useChangeKey } from '@/hooks/useMotion'
@@ -11,6 +12,13 @@ interface StatTileProps {
    *  a scanning aid and never the sole carrier of information. */
   icon?: ComponentType<{ className?: string }>
   value: ReactNode
+  /**
+   * Marks the value as something other than a direct measurement -- e.g.
+   * "Projected". Sits beside the label, above the number, so it is read
+   * before the value rather than as a footnote to it. Tiles in a row look
+   * alike, so a derived figure needs to say so on its face.
+   */
+  qualifier?: string
   /** Signed change vs a named period. Omit when there's nothing to compare. */
   delta?: { value: number; label: string } | null
   /** Whether a rise is good. Litter going up is good; visits are neutral. */
@@ -23,6 +31,7 @@ export function StatTile({
   label,
   icon: Icon,
   value,
+  qualifier,
   delta,
   direction = 'neutral',
   hint,
@@ -35,10 +44,23 @@ export function StatTile({
   return (
     <Card className="gap-0 py-4 transition-shadow duration-200 hover:shadow-md">
       <CardContent className="px-4">
-        <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
-          {Icon && <Icon className="size-3.5" aria-hidden />}
-          {label}
-        </p>
+        {/* Wraps rather than truncates: on a two-column phone layout the label
+            and the badge together are wider than the tile, and a clipped
+            "Project..." would defeat the point of having it. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+            {Icon && <Icon className="size-3.5" aria-hidden />}
+            {label}
+          </p>
+          {!loading && qualifier && (
+            <Badge
+              variant="outline"
+              className="text-muted-foreground font-normal"
+            >
+              {qualifier}
+            </Badge>
+          )}
+        </div>
         {loading ? (
           <Skeleton className="mt-2 h-8 w-20" />
         ) : (

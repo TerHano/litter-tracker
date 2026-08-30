@@ -20,6 +20,13 @@ RUN apt-get update \
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
+# Data-protection key ring for the session cookie. Created here rather than
+# left to the volume mount so it inherits the app user's ownership -- Docker
+# copies an image directory's permissions onto an empty named volume, and a
+# root-owned /keys would leave the non-root app unable to write.
+RUN mkdir -p /keys && chown $APP_UID /keys
+ENV Auth__KeyRingPath=/keys
+
 COPY --from=build /app/publish .
 
 USER $APP_UID

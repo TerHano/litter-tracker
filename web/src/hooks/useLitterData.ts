@@ -27,6 +27,16 @@ export const useSummary = (robotId?: string) =>
     enabled: robotId !== undefined,
   })
 
+// Refetched on the summary's cadence rather than the charts': it sits in the
+// same tile row and a slower interval would leave the two disagreeing.
+export const useDrawerForecast = (robotId?: string) =>
+  useQuery({
+    queryKey: ['drawer-forecast', robotId],
+    queryFn: ({ signal }) => api.drawerForecast({ robotId }, signal),
+    refetchInterval: MINUTE,
+    enabled: robotId !== undefined,
+  })
+
 export const useVisitsDaily = (robotId: string | undefined, days: number) =>
   useQuery({
     queryKey: ['visits-daily', robotId, days],
