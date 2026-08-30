@@ -1,4 +1,5 @@
 using Dapper;
+using LitterTracker.Api.Auth;
 using Npgsql;
 
 namespace LitterTracker.Api.Endpoints;
@@ -9,13 +10,17 @@ public static class HealthEndpoints
     /// ingester reconciles every 5 minutes by default, so three missed cycles.</summary>
     private const int StaleAfterSeconds = 900;
 
-    public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapHealthEndpoints(
+        this IEndpointRouteBuilder app, AuthOptions auth)
     {
+        // Stays anonymous: it reveals nothing but that the process is up, and
+        // an uptime monitor needs to reach it without a session.
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
+            .AllowAnonymous()
             .WithName("GetHealth")
             .WithSummary("Liveness. Says nothing about ingest -- use /health/ingest.");
 
-        app.MapGet("/health/ingest", async (NpgsqlDataSource dataSource, CancellationToken ct) =>
+        var ingest = app.MapGet("/health/ingest", async (NpgsqlDataSource dataSource, CancellationToken ct) =>
         {
             // The failure mode of an unofficial API is silence, not an
             // exception, so this is the endpoint that actually matters.
@@ -62,6 +67,14 @@ public static class HealthEndpoints
         })
             .WithName("GetIngestHealth")
             .WithSummary("Whether the Whisker ingester is still writing. 503 when stale.");
+
+        // Behind the password: sync timestamps and the raw upstream error are
+        // real information about the household. An external uptime monitor can
+        // only watch /health -- drop this line to trade that back.
+        if (auth.Enabled)
+        {
+            ingest.RequireAuthorization();
+        }
 
         return app;
     }

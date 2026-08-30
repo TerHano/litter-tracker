@@ -1,0 +1,119 @@
+name: Build and Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "master" ]
+  pull_request:
+    branches: [ "master" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      # Three independent images from one repo. A failure in one should not hide
+      # the result of the other two.
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            dockerfile: api/Dockerfile
+            image: litter-tracker-api
+          - name: web
+            dockerfile: web/Dockerfile
+            image: litter-tracker-web
+          - name: ingester
+            dockerfile: ingester/Dockerfile
+            image: litter-tracker-ingester
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The deploy target is an Oracle Ampere shape, which is arm64. This x86
+      # runner emits arm64 under emulation -- the deploy only pulls, so an image
+      # built for the wrong architecture is an image that cannot start.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Work out the tag
+        id: tag
+        run: |
+          IMAGE_ID=$(echo "ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}" | tr '[:upper:]' '[:lower:]')
+
+          VERSION=$(echo "${{ github.ref }}" | sed -e 's,.*/\(.*\),\1,')
+          [[ "${{ github.ref }}" == "refs/tags/"* ]] && VERSION=$(echo $VERSION | sed -e 's/^v//')
+          [ "$VERSION" == "master" ] && VERSION=latest
+
+          echo "tags=$IMAGE_ID:$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          # All three Dockerfiles expect the repo root: the api and web ones
+          # reference their subdirectory by name, and the ingester needs db/
+          # for the migrations.
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/arm64
+          # A pull request builds as a check and publishes nothing.
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.tag.outputs.tags }}
+          # Emulated arm64 is slow enough that an uncached build hurts every time.
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The server runs published images and builds nothing, so it has no use
+      # for the source -- only for the two files that describe the stack. TLS is
+      # the host's Caddy, configured outside this repo, so nothing here touches
+      # it.
+      - name: Send compose files
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.ORACLE_HOST }}
+          username: ${{ secrets.ORACLE_USERNAME }}
+          key: ${{ secrets.ORACLE_KEY }}
+          port: ${{ secrets.ORACLE_PORT }}
+          source: docker-compose.yml,docker-compose.prod.yml
+          target: /srv/litter-tracker
+
+      - name: Update server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.ORACLE_HOST }}
+          username: ${{ secrets.ORACLE_USERNAME }}
+          key: ${{ secrets.ORACLE_KEY }}
+          port: ${{ secrets.ORACLE_PORT }}
+          # Without this the script runs on regardless of what fails, and the
+          # job reports a green deploy having changed nothing.
+          script_stop: true
+          script: |
+            cd /srv/litter-tracker
+
+            # Both files, every time. docker-compose.prod.yml is an overlay --
+            # it swaps in the published images and drops the build sections, so
+            # on its own it has no database and no configuration at all.
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+            # Untagged layers from previous deploys are pure disk cost on a
+            # small box, and this stack is the only thing running as this user.
+            docker image prune -f

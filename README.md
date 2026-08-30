@@ -77,18 +77,60 @@ DATABASE_URL=postgres://... WHISKER_USERNAME=... WHISKER_PASSWORD=... \
   ./.venv/bin/litter-ingester
 ```
 
-## Deploying to a DigitalOcean droplet
+## Deploying
 
-A $6/mo basic droplet is plenty — this is one idle websocket and a small
-Postgres.
+Pushing to `master` builds three images, publishes them to GHCR, and deploys —
+see [Continuous deployment](#continuous-deployment). The manual path below is
+the one-time server setup, and the fallback when you want to deploy by hand.
+
+Point an A record at the server first — Caddy issues the certificate on the
+first request for the name and needs it to already resolve.
 
 ```bash
-# on the droplet, as a non-root user with docker installed
-git clone <your-repo> litter-tracker && cd litter-tracker
-cp .env.example .env && $EDITOR .env
-docker compose up -d --build
+# on the server, as a non-root user with docker installed
+sudo mkdir -p /srv/litter-tracker && sudo chown $USER /srv/litter-tracker
+cd /srv/litter-tracker
+curl -O https://raw.githubusercontent.com/TerHano/litter-tracker/master/.env.example
+mv .env.example .env && $EDITOR .env       # set AUTH_PASSWORD_HASH
+```
+
+`.env` is the one part of the stack CI never touches — it stays on the box and
+is never in the repo. Both compose files are copied in by the deploy job, so
+there is no `git clone` on the server and no source to keep in sync.
+
+To deploy by hand, or for the very first run:
+
+```bash
+cd /srv/litter-tracker
+docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 docker compose logs -f ingester
 ```
+
+`-f docker-compose.prod.yml` is what swaps the locally-built images for the
+published ones. Forget it and compose tries to build from source that is not
+on the server.
+
+### TLS
+
+Handled by the **host's Caddy**, not by this stack — the machine already runs
+one as a system service, and two Caddys cannot share ports 80 and 443. Add a
+site block next to whatever else it serves:
+
+```caddyfile
+litter.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+}
+```
+
+Then `sudo systemctl reload caddy`. `3000` is `WEB_HOST_PORT` — the nginx
+container that serves the SPA and proxies `/api` to the API. Change one and
+change the other.
+
+Every container in this stack binds to `127.0.0.1` only; the host's Caddy is
+the sole public listener. Open only 22, 80, and 443 in the firewall.
 
 Notes for that environment:
 
@@ -100,8 +142,107 @@ Notes for that environment:
 - Back up the volume: `docker compose exec db pg_dump -U litter litter | gzip > backup.sql.gz`.
   Worth a cron job to DO Spaces once there's history you'd miss.
 - Whisker credentials live only in `.env` (gitignored). If you'd rather not put
-  your primary account password on a droplet, create a second Whisker account
+  your primary account password on a server, create a second Whisker account
   and share the robot to it from the app.
+- Certificates belong to the host Caddy (`/var/lib/caddy`), not to this stack,
+  so redeploying here never touches them.
+
+## Continuous deployment
+
+`.github/workflows/docker-image.yml` builds `api`, `web`, and `ingester` in
+parallel, pushes them to GHCR, then copies the compose files to the server and
+runs `pull` + `up -d`. A pull request builds all three as a check and publishes
+nothing.
+
+**Architecture.** Images are built `linux/arm64` only, because the target is an
+Oracle Ampere shape. An amd64 image builds fine and then refuses to start
+there. Moving to an x86 host means changing `platforms:` in the workflow — it
+is one line, and the failure if you forget is loud.
+
+**Repo secrets** (Settings → Secrets and variables → Actions). These are the
+same four the werewolf deploy uses, so if both live on the same box they are
+already set:
+
+| Secret | Value |
+| --- | --- |
+| `ORACLE_HOST` | Server hostname or IP. |
+| `ORACLE_USERNAME` | SSH user — the one owning `/srv/litter-tracker`. |
+| `ORACLE_KEY` | Private key, full PEM including the header and footer lines. |
+| `ORACLE_PORT` | SSH port. |
+
+`GITHUB_TOKEN` is provided automatically and is what pushes to GHCR; no PAT is
+needed for the build.
+
+**Pulling from GHCR on the server.** Newly created packages are private, and a
+private package needs credentials the server does not have. Either make all
+three public once (GHCR package → Package settings → Change visibility), or run
+`docker login ghcr.io -u <you>` on the box with a PAT scoped `read:packages`.
+Public is simpler and these images contain no secrets — configuration all
+arrives through `.env` at runtime.
+
+**Sharing a box with another stack.** The compose project name is pinned to
+`litter-tracker`, so containers, networks, and volumes never collide with a
+neighbouring stack. Ports are the only real constraint:
+
+- The API's `8080` is **not published in production** — `docker-compose.prod.yml`
+  resets it. nginx reaches the API over the compose network, so the host port
+  only ever mattered for debugging a local stack. It is reset because the
+  werewolf stack publishes its web service on 8080, and two containers cannot
+  hold the same host port.
+- `WEB_HOST_PORT` (3000) must be free, since that is what the host Caddy
+  proxies to. Check with `sudo ss -lntp | grep :3000` before the first deploy.
+- Nothing here wants 80 or 443. The host Caddy keeps them.
+
+Note that `docker image prune -f` in the deploy job talks to the whole daemon,
+not just this project. It only removes dangling images, and a running
+container's image is never dangling, so a neighbouring stack is safe — but its
+*previous* image layers will be collected too, so a rollback there means a
+re-pull.
+
+## Access control
+
+One shared password guards the whole dashboard. There are no accounts: this
+tracks one household's cat, and a user table would be ceremony around a single
+secret.
+
+Set it before the first deploy:
+
+```bash
+dotnet run --project api -- hash-password
+# prompts, then prints: AUTH_PASSWORD_HASH=pbkdf2-sha256$210000$...
+```
+
+Paste that line into `.env` and restart. The plaintext is never written
+anywhere — the droplet only ever holds a PBKDF2-SHA256 hash, so a leaked `.env`
+does not hand over the password.
+
+How it works:
+
+- `POST /api/auth/login` checks the password and issues an HttpOnly,
+  `SameSite=Strict`, Secure session cookie signed by ASP.NET data protection.
+  It is rate-limited to 10 attempts per 5 minutes per IP.
+- Every `/api/*` route requires that cookie, as does `/health/ingest` — sync
+  timestamps and raw upstream errors are real information. Only `/health`
+  stays open, so an external uptime monitor still has something to watch.
+- Sessions last 30 days and slide, so an open tab is never logged out mid-use.
+  The signing keys live on the `apikeys` volume; without it every rebuild would
+  sign you out.
+- The React app asks `/api/auth/session` on boot and renders the login card
+  until it says yes. A 401 on any later poll flips it straight back, so an
+  expired session shows a login card rather than six broken widgets.
+- The SPA bundle itself is served to anyone, as it must be — it contains no
+  data, only the login form.
+
+`docker compose` does not enforce this — it interpolates the whole file on
+every invocation, so making `AUTH_PASSWORD_HASH` a required variable would also
+block `docker compose up db ingester`, which needs no password. The check lives
+in `AuthOptions` instead: forget it and the api container exits with that
+message in `docker compose logs api`.
+
+**Development runs without a password.** `AuthOptions` refuses to start in
+Production without `Auth__PasswordHash`, but leaves auth off when it is unset
+so `dotnet run` needs no setup. To exercise the login screen locally, set
+`Auth__PasswordHash` in `api/appsettings.Development.json` or user secrets.
 
 ## Reliability model
 
@@ -158,10 +299,16 @@ FROM robot_states ORDER BY observed_at DESC LIMIT 500;
 
 ASP.NET Core 9 minimal API, read-only, on `http://localhost:8080`.
 
+Everything under `/api` needs the session cookie, so the table below assumes
+you have one — see [Access control](#access-control).
+
 | Endpoint | Returns |
 | --- | --- |
-| `GET /health` | Liveness only. |
-| `GET /health/ingest` | Whether the ingester is still writing. **503 when stale** (no successful sync in 15 min), so an uptime monitor can watch the URL directly. |
+| `GET /health` | Liveness only. **Anonymous**, so an uptime monitor can watch it. |
+| `GET /health/ingest` | Whether the ingester is still writing. **503 when stale** (no successful sync in 15 min). Requires the session cookie. |
+| `GET /api/auth/session` | Whether a password is required and whether you have entered it. Anonymous. |
+| `POST /api/auth/login` | `{"password":"..."}` → session cookie. 401 if wrong, 429 after 10 tries in 5 minutes. |
+| `POST /api/auth/logout` | Clears the cookie. |
 | `GET /api/robots` | All units. |
 | `GET /api/robots/{id}/current` | Latest state snapshot. |
 | `GET /api/robots/{id}/states?from&to&limit` | State history. |

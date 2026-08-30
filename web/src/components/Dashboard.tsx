@@ -4,6 +4,7 @@ import {
   Container,
   Footprints,
   Layers,
+  LogOut,
   Recycle,
   Trash2,
 } from "lucide-react";
@@ -17,6 +18,8 @@ import { StatTile } from "@/components/StatTile";
 import { VisitsChart } from "@/components/VisitsChart";
 import { VisitsHourlyChart } from "@/components/VisitsHourlyChart";
 import { WeightChart } from "@/components/WeightChart";
+import { Button } from "@/components/ui/button";
+import { useSession, useSignOut } from "@/hooks/useAuth";
 import {
   useDrawerForecast,
   useEvents,
@@ -34,6 +37,8 @@ import {
 } from "@/lib/format";
 
 export function Dashboard() {
+  const session = useSession();
+  const signOut = useSignOut();
   const robots = useRobots();
   const pets = usePets();
   const robotId = robots.data?.[0]?.id;
@@ -95,6 +100,19 @@ export function Dashboard() {
               )}
             </div>
           </div>
+
+          {/* Absent when the API runs with no password configured, which it
+              only does in development -- there would be nothing to sign out of. */}
+          {session.data?.authRequired && (
+            <Button
+              variant="ghost"
+              onClick={() => signOut.mutate()}
+              disabled={signOut.isPending}
+            >
+              <LogOut data-icon="inline-start" aria-hidden />
+              Sign out
+            </Button>
+          )}
         </header>
 
         {/* Entrance stagger. Mount-only -- nothing here replays on the
