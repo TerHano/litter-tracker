@@ -154,10 +154,11 @@ parallel, pushes them to GHCR, then copies the compose files to the server and
 runs `pull` + `up -d`. A pull request builds all three as a check and publishes
 nothing.
 
-**Architecture.** Images are built `linux/arm64` only, because the target is an
-Oracle Ampere shape. An amd64 image builds fine and then refuses to start
-there. Moving to an x86 host means changing `platforms:` in the workflow — it
-is one line, and the failure if you forget is loud.
+**Architecture.** Images are built `linux/amd64` only, matching the Oracle AMD
+shape they deploy to — native on the runner, so no QEMU and no emulated build.
+Moving the stack to an Ampere (arm64) instance means changing `platforms:` in
+the workflow and re-adding `docker/setup-qemu-action`. The failure if you forget
+is loud: `no matching manifest for linux/arm64` at pull time.
 
 **Repo secrets** (Settings → Secrets and variables → Actions). These are the
 same four the werewolf deploy uses, so if both live on the same box they are
