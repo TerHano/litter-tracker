@@ -78,6 +78,12 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Lets GITHUB_TOKEN pull the images this workflow just published. The
+      # server authenticates with it for the length of this job instead of
+      # holding a personal access token that outlives the deploy.
+      packages: read
     steps:
       - uses: actions/checkout@v4
 
@@ -105,7 +111,16 @@ jobs:
           # Without this the script runs on regardless of what fails, and the
           # job reports a green deploy having changed nothing.
           script_stop: true
+          envs: GHCR_USER,GHCR_TOKEN
           script: |
+            # The packages are private, so the pull needs credentials. Scoped to
+            # this stack's own docker config rather than ~/.docker/config.json:
+            # another stack on this box may hold its own ghcr.io login, and a
+            # shared config would have us overwrite it.
+            export DOCKER_CONFIG=/srv/litter-tracker/.docker
+            mkdir -p "$DOCKER_CONFIG" && chmod 700 "$DOCKER_CONFIG"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
             cd /srv/litter-tracker
 
             # Both files, every time. docker-compose.prod.yml is an overlay --
@@ -114,6 +129,13 @@ jobs:
             docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
             docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
+            # The token dies with this job, but there is no reason to leave it
+            # on disk in the meantime.
+            rm -f "$DOCKER_CONFIG/config.json"
+
             # Untagged layers from previous deploys are pure disk cost on a
             # small box, and this stack is the only thing running as this user.
             docker image prune -f
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -173,12 +173,24 @@ already set:
 `GITHUB_TOKEN` is provided automatically and is what pushes to GHCR; no PAT is
 needed for the build.
 
-**Pulling from GHCR on the server.** Newly created packages are private, and a
-private package needs credentials the server does not have. Either make all
-three public once (GHCR package → Package settings → Change visibility), or run
-`docker login ghcr.io -u <you>` on the box with a PAT scoped `read:packages`.
-Public is simpler and these images contain no secrets — configuration all
-arrives through `.env` at runtime.
+**Pulling from GHCR on the server.** The packages are private, as they should
+be — the repo is private and these images are its compiled output. The deploy
+job logs the server in with `GITHUB_TOKEN`, which carries `packages: read` for
+the length of the job and then expires, so no personal access token has to live
+on the box and there is no expiry date to be surprised by later.
+
+That login is scoped to `/srv/litter-tracker/.docker` via `DOCKER_CONFIG`
+rather than the user's `~/.docker/config.json`. A neighbouring stack may hold
+its own `ghcr.io` credentials there, and a shared config would mean each deploy
+overwrites the other's.
+
+To pull by hand on the server, authenticate the same way for one command:
+
+```bash
+export DOCKER_CONFIG=/srv/litter-tracker/.docker
+echo <a PAT with read:packages> | docker login ghcr.io -u TerHano --password-stdin
+docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+```
 
 **Sharing a box with another stack.** The compose project name is pinned to
 `litter-tracker`, so containers, networks, and volumes never collide with a
