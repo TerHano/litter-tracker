@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import {
   Cat,
   Circle,
@@ -6,6 +8,7 @@ import {
   Layers,
   LogOut,
   Recycle,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
 import { BaselineProgress } from "@/components/BaselineProgress";
@@ -39,6 +42,7 @@ import {
 export function Dashboard() {
   const session = useSession();
   const signOut = useSignOut();
+  const refresh = useManualRefresh();
   const robots = useRobots();
   const pets = usePets();
   const robotId = robots.data?.[0]?.id;
@@ -69,7 +73,7 @@ export function Dashboard() {
       : null;
 
   return (
-    <div className="bg-background min-h-svh">
+    <div className="lt-safe bg-background min-h-svh">
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
@@ -101,18 +105,38 @@ export function Dashboard() {
             </div>
           </div>
 
-          {/* Absent when the API runs with no password configured, which it
-              only does in development -- there would be nothing to sign out of. */}
-          {session.data?.authRequired && (
+          <div className="flex items-center gap-1">
+            {/* Installed to the home screen there is no browser reload, so
+                without this a stale number has no recourse at all. */}
             <Button
               variant="ghost"
-              onClick={() => signOut.mutate()}
-              disabled={signOut.isPending}
+              className="min-w-11 sm:min-w-0"
+              onClick={refresh.run}
+              aria-label="Refresh"
             >
-              <LogOut data-icon="inline-start" aria-hidden />
-              Sign out
+              <RefreshCw
+                data-icon="inline-start"
+                className={refresh.spinning ? "animate-spin" : undefined}
+                aria-hidden
+              />
+              <span className="hidden sm:inline">Refresh</span>
             </Button>
-          )}
+
+            {/* Absent when the API runs with no password configured, which it
+                only does in development -- there would be nothing to sign out of. */}
+            {session.data?.authRequired && (
+              <Button
+                variant="ghost"
+                className="min-w-11 sm:min-w-0"
+                onClick={() => signOut.mutate()}
+                disabled={signOut.isPending}
+                aria-label="Sign out"
+              >
+                <LogOut data-icon="inline-start" aria-hidden />
+                <span className="hidden sm:inline">Sign out</span>
+              </Button>
+            )}
+          </div>
         </header>
 
         {/* Entrance stagger. Mount-only -- nothing here replays on the
@@ -248,4 +272,28 @@ export function Dashboard() {
       </div>
     </div>
   );
+}
+
+/**
+ * Manual refresh, with the spinner tied to the press rather than to
+ * `useIsFetching` alone. The widgets poll on their own every one to fifteen
+ * minutes, and spinning the header icon each time one of those lands would put
+ * a flicker on the page that nobody asked for.
+ */
+function useManualRefresh() {
+  const queryClient = useQueryClient();
+  const fetching = useIsFetching() > 0;
+  const [spinning, setSpinning] = useState(false);
+
+  useEffect(() => {
+    if (!fetching) setSpinning(false);
+  }, [fetching]);
+
+  return {
+    spinning,
+    run: () => {
+      setSpinning(true);
+      queryClient.invalidateQueries();
+    },
+  };
 }

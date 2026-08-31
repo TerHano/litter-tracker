@@ -190,3 +190,55 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* --- Mobile ---------------------------------------------------------------
+   Everything below is deliberately unlayered plain CSS: Tailwind's utilities
+   sit in a cascade layer, and unlayered rules beat layered ones regardless of
+   specificity. That is what lets these override h-8 / px-4 without !important. */
+
+/* Edge padding that clears the notch and the home indicator. Needed because
+   the viewport is viewport-fit=cover, so the page now paints into those areas
+   instead of being letterboxed away from them. --lt-pad-x / --lt-pad-y are the
+   ordinary padding the element wants; the inset only wins where it is larger,
+   which in portrait is nowhere. */
+.lt-safe {
+  padding-top: max(var(--lt-pad-y, 0px), env(safe-area-inset-top));
+  padding-right: max(var(--lt-pad-x, 0px), env(safe-area-inset-right));
+  padding-bottom: max(var(--lt-pad-y, 0px), env(safe-area-inset-bottom));
+  padding-left: max(var(--lt-pad-x, 0px), env(safe-area-inset-left));
+}
+
+/* Touch targets. The control sizes here are 28-32px, which is right for a
+   mouse and cramped for a thumb -- iOS asks for 44px. Scoped to coarse
+   pointers so the desktop density is untouched, and driven off data-slot so
+   the generated components in ui/ stay unedited. */
+@media (pointer: coarse) {
+  [data-slot='button'],
+  [data-slot='select-trigger'],
+  [data-slot='select-item'],
+  [data-slot='tabs-trigger'] {
+    min-height: 44px;
+  }
+
+  /* Icon-only buttons have no text to widen them. */
+  [data-slot='button'][data-size^='icon'] {
+    min-width: 44px;
+  }
+
+  /* The list pins itself to h-8 and the trigger fills it, so raising the
+     trigger alone would just overflow the pill background. */
+  [data-slot='tabs-list'] {
+    height: auto;
+  }
+
+  [data-slot='tabs-trigger'] {
+    height: auto;
+    padding-inline: 0.75rem;
+  }
+
+  /* Menu rows are the one place a 44px target still looks wrong stacked, so
+     they get the height from padding rather than a min-height alone. */
+  [data-slot='select-item'] {
+    padding-block: 0.5rem;
+  }
+}

@@ -2,9 +2,41 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>web</title>
+    <!-- viewport-fit=cover lets the page paint into the notch/home-indicator
+         area; the layout pays that back with env(safe-area-inset-*) padding. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>Litter Tracker</title>
+    <meta
+      name="description"
+      content="Litter-Robot activity and cat health signals."
+    />
+
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Drives the browser chrome and, on iOS 15+ standalone, the status bar
+         fill. Matched to --background in each mode so the bar reads as part of
+         the page rather than a strip of the wrong color above it. -->
+    <meta
+      name="theme-color"
+      content="#ffffff"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0a0a0a"
+      media="(prefers-color-scheme: dark)"
+    />
+
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- Deprecated in favour of the line above, still the one iOS reads. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Litter" />
   </head>
   <body>
     <div id="root"></div>

@@ -50,7 +50,7 @@ export function LoginCard({ onAuthenticated }: Props) {
   }
 
   return (
-    <div className="bg-background flex min-h-svh items-center justify-center px-4">
+    <div className="lt-safe [--lt-pad-x:1rem] bg-background flex min-h-svh items-center justify-center">
       <Card className="lt-enter w-full max-w-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -77,7 +77,12 @@ export function LoginCard({ onAuthenticated }: Props) {
                 required
                 aria-invalid={error !== null}
                 aria-describedby={error ? 'login-error' : undefined}
-                className="h-9 w-full rounded-lg border border-border bg-background px-2.5 text-sm outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30"
+                // text-base below sm is not a style choice: Safari zooms the
+                // page whenever it focuses an input under 16px, so with the
+                // autoFocus above the first thing a phone user saw was the
+                // layout lurching sideways. The taller box is the 44px touch
+                // target; both revert to the desktop sizes at sm.
+                className="h-11 w-full rounded-lg border border-border bg-background px-3 text-base outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 sm:h-9 sm:px-2.5 sm:text-sm dark:bg-input/30"
               />
             </div>
 
