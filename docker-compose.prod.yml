@@ -1,5 +1,5 @@
 # Production overlay: run the images published by CI instead of building from
-# source. The deploy workflow uses it as
+# source, and hand the frontend to the Caddy container that fronts this box.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
@@ -7,14 +7,20 @@
 # Every secret still comes from the host's .env, which CI never touches -- it is
 # the one part of the stack that is not deployed.
 
+# Created and owned by the Caddy stack, not by this one:
+#   docker network create caddy_net
+# Declared external here so `docker compose up` never tries to manage it, and so
+# the base file stays usable locally where this network does not exist.
+networks:
+  caddy_net:
+    external: true
+
 services:
   api:
     image: ghcr.io/terhano/litter-tracker-api:latest
     build: !reset null
     # No host port in production. nginx reaches this over the compose network,
-    # so the published 8080 exists only for debugging a local stack -- and on a
-    # shared box it collides with the werewolf stack, which publishes its web
-    # service on 8080.
+    # so the published 8080 exists only for debugging a local stack.
     ports: !reset []
 
   ingester:
@@ -24,3 +30,17 @@ services:
   web:
     image: ghcr.io/terhano/litter-tracker-web:latest
     build: !reset null
+    # Both networks, and both must be listed: naming any network here replaces
+    # the implicit default, and web still has to reach api on it.
+    networks:
+      default: {}
+      caddy_net:
+        # A stable name for the Caddyfile to target. Without it the address
+        # would be the generated container name, which is a worse thing to
+        # depend on.
+        aliases:
+          - litter-web
+    # Nothing is published to the host at all: Caddy reaches this container
+    # directly over caddy_net, so there is no port to collide with anything
+    # else on the box.
+    ports: !reset []

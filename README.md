@@ -113,24 +113,39 @@ on the server.
 
 ### TLS
 
-Handled by the **host's Caddy**, not by this stack — the machine already runs
-one as a system service, and two Caddys cannot share ports 80 and 443. Add a
-site block next to whatever else it serves:
+Handled by the **Caddy container** that fronts the box, which lives in its own
+compose stack and owns ports 80 and 443. This stack does not publish a web port
+at all: `docker-compose.prod.yml` joins the `web` container to Caddy's network
+and Caddy reaches it directly.
+
+Create the shared network once, if the Caddy stack has not already:
+
+```bash
+docker network create caddy_net
+```
+
+Then add a site block to Caddy's config:
 
 ```caddyfile
 litter.example.com {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:3000
+	reverse_proxy litter-web:80
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 }
 ```
 
-Then `sudo systemctl reload caddy`. `3000` is `WEB_HOST_PORT` — the nginx
-container that serves the SPA and proxies `/api` to the API. Change one and
-change the other.
+`litter-web` is a network alias set in `docker-compose.prod.yml`, not a
+container name — it stays stable across redeploys and replica renames, which a
+generated container name does not. Port 80 is the port *inside* the container,
+so nothing is exposed to the host.
 
-Every container in this stack binds to `127.0.0.1` only; the host's Caddy is
-the sole public listener. Open only 22, 80, and 443 in the firewall.
+Reload Caddy (`docker exec <caddy> caddy reload --config /etc/caddy/Caddyfile`,
+or restart its container) and the site is live. Both stacks must be on
+`caddy_net` for the name to resolve.
+
+Only the database publishes a host port, on `127.0.0.1:5433`, for `psql` over
+an SSH tunnel. Nothing else in this stack is reachable from the host at all —
+Caddy is the sole public listener. Open only 22, 80, and 443 in the firewall.
 
 Notes for that environment:
 
@@ -144,8 +159,8 @@ Notes for that environment:
 - Whisker credentials live only in `.env` (gitignored). If you'd rather not put
   your primary account password on a server, create a second Whisker account
   and share the robot to it from the app.
-- Certificates belong to the host Caddy (`/var/lib/caddy`), not to this stack,
-  so redeploying here never touches them.
+- Certificates belong to the Caddy stack's own volume, not to this one, so
+  redeploying here never touches them.
 
 ## Continuous deployment
 
@@ -154,11 +169,12 @@ parallel, pushes them to GHCR, then copies the compose files to the server and
 runs `pull` + `up -d`. A pull request builds all three as a check and publishes
 nothing.
 
-**Architecture.** Images are built `linux/amd64` only, matching the Oracle AMD
-shape they deploy to — native on the runner, so no QEMU and no emulated build.
-Moving the stack to an Ampere (arm64) instance means changing `platforms:` in
-the workflow and re-adding `docker/setup-qemu-action`. The failure if you forget
-is loud: `no matching manifest for linux/arm64` at pull time.
+**Architecture.** Images are built `linux/arm64` only, matching the Oracle
+Ampere shape they deploy to. The x86 runner emits it under QEMU, which is why
+`docker/setup-qemu-action` is in the job. `platforms:` and the server's
+architecture have to agree — when they do not, the pull fails with
+`no matching manifest for linux/<arch>`, which is the loud, obvious failure you
+want. Build both (`linux/amd64,linux/arm64`) if the target may change again.
 
 **Repo secrets** (Settings → Secrets and variables → Actions). These are the
 same four the werewolf deploy uses, so if both live on the same box they are
@@ -202,9 +218,9 @@ neighbouring stack. Ports are the only real constraint:
   only ever mattered for debugging a local stack. It is reset because the
   werewolf stack publishes its web service on 8080, and two containers cannot
   hold the same host port.
-- `WEB_HOST_PORT` (3000) must be free, since that is what the host Caddy
-  proxies to. Check with `sudo ss -lntp | grep :3000` before the first deploy.
-- Nothing here wants 80 or 443. The host Caddy keeps them.
+- The frontend publishes no host port in production — Caddy reaches it over
+  `caddy_net` — so there is nothing left to collide.
+- Nothing here wants 80 or 443. The Caddy stack keeps them.
 
 Note that `docker image prune -f` in the deploy job talks to the whole daemon,
 not just this project. It only removes dangling images, and a running
