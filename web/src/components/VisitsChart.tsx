@@ -1,35 +1,15 @@
-import { useMemo, useState } from 'react'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Line,
-  XAxis,
-  YAxis,
-} from 'recharts'
+import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CardToolbar } from '@/components/CardToolbar'
 import { ChartRangeSelect } from '@/components/ChartRangeSelect'
 import { WidgetError } from '@/components/WidgetError'
+import { DayPlot, PlotFallback, WeekPlot } from '@/components/charts/lazy'
 import { useVisitsDaily, useVisitsWeekly } from '@/hooks/useLitterData'
 import type { DailyVisits, WeeklyVisits } from '@/lib/api'
-import { fullDay, rollingMean, shortDay } from '@/lib/format'
-import { barSizeFor } from '@/lib/levels'
-
-const MEAN_WINDOW = 7
+import { fullDay } from '@/lib/format'
 
 const DAY_RANGES = [
   { value: '14', label: 'Last 14 days' },
@@ -43,15 +23,6 @@ const WEEK_RANGES = [
   { value: '26', label: 'Last 26 weeks' },
   { value: '52', label: 'Last 52 weeks' },
 ]
-
-const dayConfig = {
-  visits: { label: 'Visits', color: 'var(--chart-1)' },
-  mean: { label: `${MEAN_WINDOW}-day average`, color: 'var(--chart-2)' },
-} satisfies ChartConfig
-
-const weekConfig = {
-  visits: { label: 'Visits', color: 'var(--chart-1)' },
-} satisfies ChartConfig
 
 type Granularity = 'day' | 'week'
 
@@ -168,66 +139,12 @@ function DayChart({
   data: DailyVisits[] | undefined
   loading: boolean
 }) {
-  const rows = useMemo(() => {
-    if (!data) return []
-    const means = rollingMean(data, MEAN_WINDOW, (d) => d.visits)
-    return data.map((d, i) => ({
-      ...d,
-      mean: means[i] === null ? null : Math.round(means[i]! * 10) / 10,
-    }))
-  }, [data])
-
-  const hasMean = rows.some((r) => r.mean !== null)
-
   if (loading) return <Skeleton className="h-[260px] w-full" />
 
   return (
-    <ChartContainer config={dayConfig} className="h-[260px] w-full">
-        <ComposedChart data={rows} margin={{ left: -16, right: 8, top: 4 }}>
-          <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis
-            dataKey="day"
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            minTickGap={24}
-            tickFormatter={shortDay}
-          />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={44}
-            allowDecimals={false}
-            tickMargin={4}
-          />
-          <ChartTooltip
-            cursor={false}
-            content={
-              <ChartTooltipContent labelFormatter={(label) => fullDay(String(label))} />
-            }
-          />
-          {hasMean && <ChartLegend content={<ChartLegendContent />} />}
-          <Bar
-            dataKey="visits"
-            fill="var(--color-visits)"
-            radius={[4, 4, 0, 0]}
-            maxBarSize={barSizeFor(rows.length)}
-            isAnimationActive={false}
-          />
-          {hasMean && (
-            <Line
-              dataKey="mean"
-              type="monotone"
-              stroke="var(--color-mean)"
-              strokeWidth={2}
-              strokeLinecap="round"
-              dot={false}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-          )}
-        </ComposedChart>
-    </ChartContainer>
+    <PlotFallback height="h-[260px]">
+      <DayPlot data={data} />
+    </PlotFallback>
   )
 }
 
@@ -276,60 +193,9 @@ function WeekChart({
 }) {
   if (loading) return <Skeleton className="h-[260px] w-full" />
 
-  const rows = data ?? []
-
   return (
-    <ChartContainer config={weekConfig} className="h-[260px] w-full">
-        <BarChart data={rows} margin={{ left: -16, right: 8, top: 4 }}>
-          <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis
-            dataKey="weekStart"
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            minTickGap={24}
-            tickFormatter={shortDay}
-          />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={44}
-            allowDecimals={false}
-            tickMargin={4}
-          />
-          <ChartTooltip
-            cursor={false}
-            content={
-              <ChartTooltipContent
-                labelFormatter={(_label, payload) => {
-                  const row = payload?.[0]?.payload as WeeklyVisits | undefined
-                  if (!row) return ''
-                  const start = `Week of ${fullDay(row.weekStart)}`
-                  return row.isPartial
-                    ? `${start} — partial, ${row.daysCovered} of 7 days`
-                    : start
-                }}
-              />
-            }
-          />
-          <Bar
-            dataKey="visits"
-            radius={[4, 4, 0, 0]}
-            maxBarSize={barSizeFor(rows.length)}
-            isAnimationActive={false}
-          >
-            {/* Partial weeks are faded so a short bar reads as "less data",
-                not "fewer visits". The tooltip and the table state the
-                coverage in words, so meaning never rests on opacity alone. */}
-            {rows.map((row) => (
-              <Cell
-                key={row.weekStart}
-                fill="var(--color-visits)"
-                fillOpacity={row.isPartial ? 0.35 : 1}
-              />
-            ))}
-          </Bar>
-        </BarChart>
-    </ChartContainer>
+    <PlotFallback height="h-[260px]">
+      <WeekPlot data={data} />
+    </PlotFallback>
   )
 }

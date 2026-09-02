@@ -1,25 +1,14 @@
 import { useState } from 'react'
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Clock } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CardToolbar } from '@/components/CardToolbar'
 import { ChartRangeSelect } from '@/components/ChartRangeSelect'
 import { WidgetError } from '@/components/WidgetError'
+import { HourlyPlot, PlotFallback } from '@/components/charts/lazy'
 import { useVisitsHourly } from '@/hooks/useLitterData'
 import type { HourlyVisits } from '@/lib/api'
-import { hourLabel, hourTick } from '@/lib/format'
-import { barSizeFor } from '@/lib/levels'
-
-const config = {
-  visits: { label: 'Visits', color: 'var(--chart-1)' },
-} satisfies ChartConfig
+import { hourLabel } from '@/lib/format'
 
 const RANGES = [
   { value: '7', label: 'Last 7 days' },
@@ -99,51 +88,9 @@ export function VisitsHourlyChart({ robotId, unavailable, onRetry }: Props) {
         ) : loading ? (
           <Skeleton className="h-[220px] w-full" />
         ) : (
-          <ChartContainer config={config} className="h-[220px] w-full">
-            <BarChart data={data} margin={{ left: -16, right: 8, top: 4 }}>
-              <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis
-                dataKey="hour"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                interval={2}
-                tickFormatter={(h) => hourTick(Number(h))}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={44}
-                allowDecimals={false}
-                tickMargin={4}
-              />
-              <ChartTooltip
-                cursor={false}
-                content={
-                  <ChartTooltipContent
-                    // Read the hour off the row, not off `label`: shadcn's
-                    // tooltip only forwards the raw label when it is a string,
-                    // and substitutes the series name otherwise -- which for a
-                    // numeric axis produced "NaN AM".
-                    labelFormatter={(_label, payload) => {
-                      const hour = (payload?.[0]?.payload as HourlyVisits | undefined)
-                        ?.hour
-                      if (typeof hour !== 'number') return ''
-                      // A bar is a one-hour bucket, so label it as a range.
-                      return `${hourLabel(hour)} – ${hourLabel((hour + 1) % 24)}`
-                    }}
-                  />
-                }
-              />
-              <Bar
-                dataKey="visits"
-                fill="var(--color-visits)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={barSizeFor((data ?? []).length)}
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ChartContainer>
+          <PlotFallback height="h-[220px]">
+            <HourlyPlot data={data} />
+          </PlotFallback>
         )}
       </CardContent>
     </Card>
