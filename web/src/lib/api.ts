@@ -169,6 +169,46 @@ export interface IngestHealth {
   isStale: boolean
 }
 
+/** Mirrors the severity column on notification_kinds. Lowercase because it
+ *  comes from the database catalog, not from the C# enum. */
+export type NotificationSeverity = 'info' | 'warning' | 'critical'
+
+export interface NotificationKind {
+  kind: string
+  label: string
+  description: string
+  severity: NotificationSeverity
+  enabled: boolean
+  defaultEnabled: boolean
+}
+
+export interface NotificationConfig {
+  enabled: boolean
+  quietHoursStart: number | null
+  quietHoursEnd: number | null
+  digestHour: number
+}
+
+export interface NotificationSettings {
+  config: NotificationConfig
+  kinds: NotificationKind[]
+  /** False when the ingester has no ntfy topic configured, which makes every
+   *  toggle on this page inert until .env is filled in. */
+  deliveryConfigured: boolean
+}
+
+export interface NotificationAlert {
+  id: number
+  kind: string
+  severity: NotificationSeverity
+  title: string
+  body: string
+  raisedAt: string
+  notifiedAt: string | null
+  clearedAt: string | null
+  notifyError: string | null
+}
+
 /** Session state from /api/auth/session. `authRequired` is false only when the
  *  API runs with no password configured, which it refuses to do in production. */
 export interface Session {
@@ -200,6 +240,19 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
     throw new ApiError(res.status, `${path} returned ${res.status}`)
   }
   return (await res.json()) as T
+}
+
+/** The settings page is the only writer in the app; everything else reads. */
+async function put(path: string, body: unknown): Promise<void> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    throw new ApiError(res.status, `${path} returned ${res.status}`)
+  }
 }
 
 export class ApiError extends Error {
@@ -273,6 +326,17 @@ export const api = {
     opts: { robotId?: string; days?: number; tz?: string } = {},
     signal?: AbortSignal,
   ) => get<HourlyVisits[]>(`/api/stats/visits-hourly${qs(opts)}`, signal),
+
+  notificationSettings: (signal?: AbortSignal) =>
+    get<NotificationSettings>('/api/notifications/settings', signal),
+
+  updateNotificationSettings: (body: {
+    config?: NotificationConfig
+    kinds?: Record<string, boolean>
+  }) => put('/api/notifications/settings', body),
+
+  notificationAlerts: (opts: { limit?: number } = {}, signal?: AbortSignal) =>
+    get<NotificationAlert[]>(`/api/notifications/alerts${qs(opts)}`, signal),
 
   /** Returns 503 with a body when ingest is stale, which is a real answer
    *  rather than an error -- so this one reads the body either way. */

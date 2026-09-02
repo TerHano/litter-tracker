@@ -24,7 +24,9 @@ from pylitterbot.exceptions import LitterRobotLoginException
 
 from . import store
 from .config import Config
+from .health import HealthMonitor
 from .migrate import run_migrations
+from .notify import Notifier
 
 _LOGGER = logging.getLogger("litter_ingester")
 
@@ -206,14 +208,29 @@ async def async_main() -> None:
     await run_migrations(pool)
 
     ingester = Ingester(config, pool)
-    task = asyncio.create_task(ingester.run())
+    tasks = [asyncio.create_task(ingester.run())]
+
+    # The health monitor runs beside the Whisker session rather than inside
+    # it, and touches only the database. That separation is the point: the
+    # most valuable thing it reports is that the session above has stopped
+    # working, which it could not do if a dead session took it down too.
+    notifier = Notifier(config)
+    if notifier.enabled:
+        _LOGGER.info(
+            "notifications enabled: %s, checking every %ss",
+            config.ntfy_base_url,
+            config.health_interval_seconds,
+        )
+        tasks.append(asyncio.create_task(HealthMonitor(pool, config, notifier).run()))
+    else:
+        _LOGGER.info("notifications disabled (NTFY_TOPIC is not set)")
 
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, task.cancel)
+        loop.add_signal_handler(sig, lambda: [t.cancel() for t in tasks])
 
     try:
-        await task
+        await asyncio.gather(*tasks)
     except asyncio.CancelledError:
         _LOGGER.info("shutting down")
     finally:

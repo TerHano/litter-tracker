@@ -9,6 +9,7 @@ import {
   LogOut,
   Recycle,
   RefreshCw,
+  Settings,
   Trash2,
 } from "lucide-react";
 import { BaselineProgress } from "@/components/BaselineProgress";
@@ -17,6 +18,7 @@ import { EventsTable } from "@/components/EventsTable";
 import { HealthSignalsPanel } from "@/components/HealthSignalsPanel";
 import { IngestHealthBanner } from "@/components/IngestHealthBanner";
 import { LevelMeter } from "@/components/LevelMeter";
+import { NotificationSettings } from "@/components/NotificationSettings";
 import { StatTile } from "@/components/StatTile";
 import { VisitsChart } from "@/components/VisitsChart";
 import { VisitsHourlyChart } from "@/components/VisitsHourlyChart";
@@ -40,6 +42,9 @@ import {
 } from "@/lib/format";
 
 export function Dashboard() {
+  // A view flag rather than a router: the app is one screen plus this, and a
+  // router would be more dependency than the second screen is worth.
+  const [showSettings, setShowSettings] = useState(false);
   const session = useSession();
   const signOut = useSignOut();
   const refresh = useManualRefresh();
@@ -71,6 +76,10 @@ export function Dashboard() {
     s && s.scoopsSavedCount !== null && s.scoopsSavedCount !== s.cycleCount
       ? s.scoopsSavedCount
       : null;
+
+  if (showSettings) {
+    return <NotificationSettings onBack={() => setShowSettings(false)} />;
+  }
 
   return (
     <div className="lt-safe bg-background min-h-svh">
@@ -120,6 +129,16 @@ export function Dashboard() {
                 aria-hidden
               />
               <span className="hidden sm:inline">Refresh</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              className="min-w-11 sm:min-w-0"
+              onClick={() => setShowSettings(true)}
+              aria-label="Notification settings"
+            >
+              <Settings data-icon="inline-start" aria-hidden />
+              <span className="hidden sm:inline">Settings</span>
             </Button>
 
             {/* Absent when the API runs with no password configured, which it
