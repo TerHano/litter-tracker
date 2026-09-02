@@ -163,6 +163,7 @@ api.MapEventEndpoints();
 api.MapPetEndpoints();
 api.MapStatsEndpoints();
 api.MapHealthSignalsEndpoints();
+api.MapNotificationEndpoints();
 
 app.Run();
 return 0;

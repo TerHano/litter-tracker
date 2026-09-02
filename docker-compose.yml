@@ -38,6 +38,16 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-litter}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-litter}
       POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-300}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Health notifications. Unset NTFY_TOPIC disables the whole evaluator.
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+      NTFY_URGENT_TOPIC: ${NTFY_URGENT_TOPIC:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      NTFY_CLICK_URL: ${NTFY_CLICK_URL:-}
+      HEALTH_INTERVAL_SECONDS: ${HEALTH_INTERVAL_SECONDS:-600}
+      HEALTH_MIN_HISTORY_DAYS: ${HEALTH_MIN_HISTORY_DAYS:-14}
+      HEALTH_NO_VISIT_HOURS: ${HEALTH_NO_VISIT_HOURS:-18}
+      HEALTH_COOLDOWN_HOURS: ${HEALTH_COOLDOWN_HOURS:-6}
 
   api:
     build:
@@ -57,6 +67,9 @@ services:
       # also block `docker compose up db ingester`, which needs no password.
       # AuthOptions refuses to start in Production without it instead.
       Auth__PasswordHash: ${AUTH_PASSWORD_HASH:-}
+      # Read only to tell the settings page whether delivery is configured at
+      # all. The API never sends a notification; the ingester owns that.
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
       ASPNETCORE_ENVIRONMENT: Production
     volumes:
       # Session-cookie signing keys. Without this every rebuild issues a new

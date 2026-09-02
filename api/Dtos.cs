@@ -185,3 +185,44 @@ public record IngestHealthDto(
     int FailuresLastHour,
     string? LastError,
     bool IsStale);
+
+/// <summary>One toggleable notification, joined with the user's override.
+/// The catalog lives in the database (migration 005) rather than here, so the
+/// ingester that raises these and the UI that toggles them read one list.</summary>
+public record NotificationKindDto(
+    string Kind,
+    string Label,
+    string Description,
+    string Severity,
+    bool Enabled,
+    bool DefaultEnabled);
+
+/// <summary>Master switch, quiet hours, and the digest time.</summary>
+public record NotificationConfigDto(
+    bool Enabled,
+    int? QuietHoursStart,
+    int? QuietHoursEnd,
+    int DigestHour);
+
+public record NotificationSettingsDto(
+    NotificationConfigDto Config,
+    IReadOnlyList<NotificationKindDto> Kinds,
+    /// <summary>False when NTFY_TOPIC is unset on the ingester, in which case
+    /// every toggle here is inert and the UI should say so.</summary>
+    bool DeliveryConfigured);
+
+public record UpdateNotificationSettingsRequest(
+    NotificationConfigDto? Config,
+    Dictionary<string, bool>? Kinds);
+
+/// <summary>An alert that has fired, for the settings page's history list.</summary>
+public record NotificationAlertDto(
+    long Id,
+    string Kind,
+    string Severity,
+    string Title,
+    string Body,
+    DateTime RaisedAt,
+    DateTime? NotifiedAt,
+    DateTime? ClearedAt,
+    string? NotifyError);

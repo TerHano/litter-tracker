@@ -25,6 +25,8 @@ it means the rest of the stack stays .NET.
 | `pets` | Your cat's profile from Whisker. |
 | `pet_weight_readings` | Weight measurements over time. |
 | `sync_runs` | Ingest health: when each reconcile ran, what it wrote, any error. |
+| `health_alerts` | Health anomalies that have fired, with delivery status. Rows are cleared, never deleted, so a recurrence is distinguishable from a continuation. |
+| `notification_kinds` / `notification_settings` / `notification_config` | The alert catalog and the toggles behind the settings page. See [Health notifications](#health-notifications). |
 
 Every table keeps the raw JSON where it's non-trivial, so if you later want a
 field that isn't modeled you can backfill from history instead of having lost it.
@@ -228,6 +230,105 @@ container's image is never dangling, so a neighbouring stack is safe — but its
 *previous* image layers will be collected too, so a rollback there means a
 re-pull.
 
+## Health notifications
+
+Optional. Set `NTFY_TOPIC` in `.env` and the ingester starts evaluating a set
+of cat-health signals and pushing anything abnormal to
+[ntfy](https://ntfy.sh); leave it blank and none of it runs. Toggle individual
+alerts from the dashboard's settings page.
+
+**What it deliberately does not send.** Drawer full, litter low, faults, robot
+offline. The Whisker app already pushes all of those, and a second copy of a
+notification you already get is how people learn to swipe alerts away without
+reading them. The only device-level alert here is *tracking has stopped*,
+because Whisker cannot tell you that this project has broken.
+
+| Alert | Fires when | Tier |
+| --- | --- | --- |
+| Repeated visits | 3 trips inside 60 minutes | urgent |
+| No visits | Nothing for 18 hours, robot online | urgent |
+| Long visits | 2+ trips today past the cat's own median + 3×MAD | urgent |
+| Visiting more / less | 2 of the last 3 complete days outside the band | heads-up |
+| Weight trending down | 7-day median >5% below the 30-day median | heads-up |
+| Rapid weight loss | Past 10%, or >8% inside two weeks | urgent |
+| Tracking has stopped | No successful sync in an hour | heads-up |
+| Daily summary | Once a day at the configured hour | off by default |
+
+**Why it is built this way.** A health alert you do not trust is worse than no
+alert, so the whole design is about not crying wolf:
+
+- **Baselines, not thresholds.** Every signal compares the cat against its own
+  28-day history. "Six visits" means nothing without knowing that this cat
+  usually makes three.
+- **Median and MAD, not mean and standard deviation.** One 14-visit day
+  inflates a standard deviation enough to hide the next real event for a week.
+  The median absolute deviation does not move.
+- **The baseline excludes the days being judged**, ending four days back. A
+  slow three-day deterioration would otherwise raise the very baseline it is
+  measured against and never fire.
+- **Persistence, not spikes.** Frequency signals need 2 of the last 3 complete
+  days outside the band. Today is never judged: a half-finished day always
+  looks like a collapse in visit frequency.
+- **A floor under the band.** A cat whose MAD is 0.5 would otherwise alert at
+  4 visits against a median of 3, so a deviation must also clear an absolute
+  minimum.
+- **Silence until there is history.** Below `HEALTH_MIN_HISTORY_DAYS` (14) the
+  baselined signals do not fire at all. A fresh install would otherwise alert
+  on everything for a fortnight. Visit clustering is the exception -- it
+  compares visits to each other, so it works on day one.
+- **Nothing about the cat is evaluated when the pipeline is stale.** Every
+  signal here is an absence-of-evidence test, so all of them read as healthy
+  when the data stops arriving. A stale ingester produces exactly one alert,
+  about the ingester.
+- **Notify on transition, then go quiet.** An ongoing condition holds one open
+  row in `health_alerts`; urgent ones repeat every `HEALTH_COOLDOWN_HOURS`,
+  heads-up ones speak once per episode. When the condition clears the row is
+  closed, so a recurrence is a new alert rather than a continuation.
+
+**Two dedupe windows, on purpose.** One physical trip can raise several `CD`
+events, so `health_visits` collapses anything inside 15 minutes and every
+count reads that view. The cluster check reads `health_visits_fine`, which
+collapses only 2 minutes, because the pattern it exists to find -- repeated
+short trips -- is exactly what the coarse window erases. It over-counts by
+design; nothing else reads it.
+
+**Single-cat assumption.** `CD` events carry no pet identity, so every visit
+signal is a household aggregate. With a second cat they silently become
+meaningless rather than obviously broken. Only the weight signals are per-pet.
+
+**Quiet hours** hold the heads-up tier until morning and let the urgent tier
+through, because those are the ones worth waking up for. A held alert is not
+lost: it has an open row with no `notified_at`, and goes out on the first
+evaluation after the window ends. A failed ntfy call works the same way --
+recorded on the row and retried, so an ntfy outage delays an alert rather than
+dropping it.
+
+**Where it lives.** The metrics are SQL views in migration 005, which state no
+verdicts; the thresholds are all in `ingester/litter_ingester/health.py` and
+tunable from `.env`. The evaluator runs on its own task, independent of the
+Whisker session -- which is what lets it report that the session has died.
+
+These are prompts to go and look at the cat, not diagnoses, and the message
+copy is written that way.
+
+### The settings page
+
+The dashboard's gear icon opens per-alert toggles, quiet hours, a master
+switch, and the alert history with delivery status.
+
+This is the one place the .NET API writes, which is a deliberate exception to
+the "Python owns every write" rule at the top of this file. That rule exists so
+two services never race over ingested data; `notification_settings` and
+`notification_config` are not ingested data but user preferences the ingester
+only ever reads. The write is confined to those two tables, the catalog and
+every ingested table stay read-only there, and the schema is still owned by the
+ingester's migrations.
+
+The catalog of alerts lives in `notification_kinds` rather than in code,
+because the ingester, the API, and the settings page all need the same list and
+three hand-maintained copies would drift. Adding an alert means a migration row
+and a check in `health.py`; the settings page picks it up with no change.
+
 ## Access control
 
 One shared password guards the whole dashboard. There are no accounts: this
@@ -326,7 +427,9 @@ FROM robot_states ORDER BY observed_at DESC LIMIT 500;
 
 ## The API
 
-ASP.NET Core 9 minimal API, read-only, on `http://localhost:8080`.
+ASP.NET Core 9 minimal API on `http://localhost:8080`. Read-only apart from
+the two notification-preference tables — see
+[The settings page](#the-settings-page).
 
 Everything under `/api` needs the session cookie, so the table below assumes
 you have one — see [Access control](#access-control).
@@ -348,6 +451,10 @@ you have one — see [Access control](#access-control).
 | `GET /api/stats/summary?tz` | Dashboard header: current state, visits today vs yesterday vs 7-day average, latest weight. |
 | `GET /api/stats/visits-daily?days&tz&robotId` | Visits per day, **zero-filled** so chart gaps are real zeros. |
 | `GET /api/stats/visits-hourly?days&tz&robotId` | Visit distribution by hour of day. |
+| `GET /api/health-signals?tz&robotId` | Derived health signals for the dashboard panel. |
+| `GET /api/notifications/settings` | Alert catalog with the user's toggles, quiet hours, and whether ntfy is configured at all. |
+| `PUT /api/notifications/settings` | `{"config":{...},"kinds":{"weight-loss":false}}`. Partial: omit either half. 400 on an unknown kind or an hour outside 0–23. |
+| `GET /api/notifications/alerts?limit` | Alerts that have fired, newest first, with delivery status. |
 
 Timezone matters and is a real parameter, not decoration — bucketing UTC
 timestamps by NY days versus Auckland days produces genuinely different counts.
@@ -422,12 +529,14 @@ ingester/
     config.py          Environment configuration
     migrate.py         Migration runner
     store.py           All SQL writes
+    health.py          Health signal evaluation, alert bookkeeping
+    notify.py          ntfy publishing
     main.py            Session supervisor, websocket handler, poll loop
   Dockerfile           Build context is the repo root (needs db/)
 api/
   Models/, Data/       Scaffolded from the database -- regenerate, don't edit
   Dtos.cs              Response contracts
-  Endpoints/           Robot, Event, Pet, Stats, Health
+  Endpoints/           Robot, Event, Pet, Stats, Health, Notification
   Program.cs           DI, CORS, endpoint wiring
 docker-compose.yml
 ```
