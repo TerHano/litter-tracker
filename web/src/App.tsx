@@ -1,4 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AppLoading } from '@/components/AppLoading'
 import { Dashboard } from '@/components/Dashboard'
 import { LoginCard } from '@/components/LoginCard'
 import { SESSION_KEY, useSession } from '@/hooks/useAuth'
@@ -35,9 +36,11 @@ const queryClient = new QueryClient({
 function AuthGate() {
   const session = useSession()
 
-  // Deliberately blank rather than a spinner: the check is one local request,
-  // and a flash of loading chrome before a login card reads as jank.
-  if (session.isPending) return <div className="bg-background min-h-svh" />
+  // Carries on from the splash in index.html rather than blanking the screen.
+  // The check is usually one fast local request, and the splash only fades in
+  // after 240ms -- so a warm load still shows no loading chrome at all, while
+  // a slow or unreachable API no longer looks like a broken page.
+  if (session.isPending) return <AppLoading />
 
   // A failed session check means the API is unreachable. The login card is
   // still the right screen -- submitting it reports the real problem.

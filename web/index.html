@@ -37,9 +37,178 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Litter" />
+
+    <!-- Theme, applied before first paint. useThemeSync does the same thing
+         from an effect, which is one render too late: without this the splash
+         below (and the app behind it) paints white for a frame on a dark
+         device. Kept in sync with that hook, ?theme= override included. -->
+    <script>
+      (function () {
+        try {
+          var forced = new URLSearchParams(location.search).get('theme')
+          var dark =
+            forced === 'dark' ||
+            (forced !== 'light' &&
+              matchMedia('(prefers-color-scheme: dark)').matches)
+          if (dark) document.documentElement.classList.add('dark')
+        } catch (e) {
+          /* No theme class is a readable light page, not a broken one. */
+        }
+      })()
+    </script>
+
+    <!-- Splash styles. Inline and token-free on purpose: this has to paint
+         before the bundle and the stylesheet that defines --background have
+         loaded, which is the whole point of the splash. The literals are the
+         light/dark values of --background, --muted-foreground and --chart-1.
+         AppLoading.tsx reuses these classes for the in-app pending state, so
+         the two screens are the same pixels -- edit them together. -->
+    <style>
+      .lt-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.25rem;
+        background: #ffffff;
+        color: #737373;
+        font-family:
+          'Geist Variable',
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        /* Fade in late so a warm load flashes nothing at all: under about a
+           quarter second the splash is gone before it is ever visible. */
+        opacity: 0;
+        animation: lt-splash-in 200ms ease-out 240ms forwards;
+      }
+
+      html.dark .lt-splash {
+        background: #0a0a0a;
+        color: #a1a1a1;
+      }
+
+      @keyframes lt-splash-in {
+        to {
+          opacity: 1;
+        }
+      }
+
+      .lt-splash-mark {
+        display: grid;
+        place-items: center;
+        width: 4.5rem;
+        height: 4.5rem;
+        border-radius: 1rem;
+        background: #2a78d6;
+        color: #ffffff;
+        animation: lt-splash-breathe 2.4s ease-in-out infinite;
+      }
+
+      .lt-splash-mark svg {
+        width: 2.5rem;
+        height: 2.5rem;
+      }
+
+      @keyframes lt-splash-breathe {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.06);
+        }
+      }
+
+      .lt-splash-text {
+        margin: 0;
+        font-size: 0.875rem;
+      }
+
+      .lt-splash-bar {
+        width: 9rem;
+        height: 0.25rem;
+        overflow: hidden;
+        border-radius: 999px;
+        /* --muted at both ends of the theme. */
+        background: #f5f5f5;
+      }
+
+      html.dark .lt-splash-bar {
+        background: #262626;
+      }
+
+      .lt-splash-bar span {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: inherit;
+        background: #2a78d6;
+        animation: lt-splash-slide 1.1s ease-in-out infinite;
+      }
+
+      @keyframes lt-splash-slide {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(250%);
+        }
+      }
+
+      /* An indeterminate bar and a breathing icon are exactly the kind of
+         idle motion this asks to be rid of; the text still says what is
+         happening. */
+      @media (prefers-reduced-motion: reduce) {
+        .lt-splash {
+          opacity: 1;
+          animation: none;
+        }
+
+        .lt-splash-mark,
+        .lt-splash-bar span {
+          animation: none;
+        }
+
+        .lt-splash-bar span {
+          width: 100%;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown from the first paint until React mounts, which on a cold load
+           over a slow connection is the difference between a blank screen and
+           a screen. createRoot() clears the container on its first render, so
+           nothing has to remove this. -->
+      <div class="lt-splash" role="status" aria-live="polite">
+        <div class="lt-splash-mark">
+          <!-- lucide "cat" (ISC), the same glyph as the icon and the header. -->
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"
+            />
+            <path d="M8 14v.5" />
+            <path d="M16 14v.5" />
+            <path d="M11.25 16.25h1.5L12 17l-.75-.75Z" />
+          </svg>
+        </div>
+        <p class="lt-splash-text">Loading your litter box…</p>
+        <div class="lt-splash-bar"><span></span></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
