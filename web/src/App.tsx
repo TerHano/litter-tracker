@@ -1,6 +1,7 @@
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AppLoading } from '@/components/AppLoading'
 import { Dashboard } from '@/components/Dashboard'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { LoginCard } from '@/components/LoginCard'
 import { SESSION_KEY, useSession } from '@/hooks/useAuth'
 import { useThemeSync } from '@/hooks/useThemeSync'
@@ -64,8 +65,12 @@ function AuthGate() {
 export default function App() {
   useThemeSync()
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthGate />
-    </QueryClientProvider>
+    // Outside the provider, so it still catches if the provider itself is what
+    // throws. Inside it there would be nothing left to render the fallback.
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthGate />
+      </QueryClientProvider>
+    </ErrorBoundary>
   )
 }
