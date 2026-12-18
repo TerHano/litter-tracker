@@ -197,12 +197,14 @@ public record NotificationKindDto(
     bool Enabled,
     bool DefaultEnabled);
 
-/// <summary>Master switch, quiet hours, and the digest time.</summary>
+/// <summary>Master switch, quiet hours, the digest time, and the waste drawer
+/// level that triggers the drawer-level alert.</summary>
 public record NotificationConfigDto(
     bool Enabled,
     int? QuietHoursStart,
     int? QuietHoursEnd,
-    int DigestHour);
+    int DigestHour,
+    int DrawerAlertPercent);
 
 public record NotificationSettingsDto(
     NotificationConfigDto Config,
