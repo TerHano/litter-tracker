@@ -62,13 +62,13 @@ export function StatTile({
           )}
         </div>
         {loading ? (
-          <Skeleton className="mt-2 h-8 w-20" />
+          <Skeleton className="mt-2 h-7 w-20 sm:h-8" />
         ) : (
           // Proportional figures: tabular-nums makes a large standalone number
           // look loose. Tabular is for columns, not display values.
           <p
             key={changeKey}
-            className="lt-changed mt-1 text-3xl font-semibold tracking-tight"
+            className="lt-changed mt-1 text-2xl font-semibold tracking-tight sm:text-3xl"
           >
             {value}
           </p>

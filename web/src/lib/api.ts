@@ -101,25 +101,6 @@ export interface Summary {
   setupDate: string | null
 }
 
-/** Where a fill rate was measured. `PriorCycles` is a weaker claim than
- *  `CurrentCycle` and must not be presented as equivalent. */
-export type FillRateBasis = 'None' | 'CurrentCycle' | 'PriorCycles'
-
-export interface DrawerForecast {
-  currentLevel: number | null
-  observedAt: string | null
-  /** Null when no emptying has been observed yet. */
-  lastEmptiedAt: string | null
-  percentPerDay: number | null
-  basis: FillRateBasis
-  samplePoints: number
-  spanHours: number | null
-  fullAt: string | null
-  daysUntilFull: number | null
-  /** One sentence on where the rate came from, or why there isn't one. */
-  note: string
-}
-
 /** Mirrors SignalSeverity in the API. `Unknown` means "not enough history to
  *  judge" and must never be rendered as if it were `Ok`. */
 export type SignalSeverity = 'Unknown' | 'Ok' | 'Warning' | 'Critical'
@@ -187,6 +168,8 @@ export interface NotificationConfig {
   quietHoursStart: number | null
   quietHoursEnd: number | null
   digestHour: number
+  /** Waste drawer level (10-100) at which the drawer-level alert fires. */
+  drawerAlertPercent: number
 }
 
 export interface NotificationSettings {
@@ -298,7 +281,11 @@ export const api = {
 
   pets: (signal?: AbortSignal) => get<Pet[]>('/api/pets', signal),
 
-  weights: (petId: string, opts: { limit?: number } = {}, signal?: AbortSignal) =>
+  weights: (
+    petId: string,
+    opts: { from?: string; limit?: number } = {},
+    signal?: AbortSignal,
+  ) =>
     get<WeightReading[]>(`/api/pets/${petId}/weights${qs(opts)}`, signal),
 
   summary: (opts: { robotId?: string; tz?: string } = {}, signal?: AbortSignal) =>
@@ -318,9 +305,6 @@ export const api = {
     opts: { robotId?: string; tz?: string } = {},
     signal?: AbortSignal,
   ) => get<HealthSignals>(`/api/health-signals${qs(opts)}`, signal),
-
-  drawerForecast: (opts: { robotId?: string } = {}, signal?: AbortSignal) =>
-    get<DrawerForecast>(`/api/stats/drawer-forecast${qs(opts)}`, signal),
 
   visitsHourly: (
     opts: { robotId?: string; days?: number; tz?: string } = {},

@@ -78,39 +78,3 @@ export function rollingMean<T>(
   }
   return out
 }
-
-/** Whole days between an ISO timestamp and now, floored. Negative clamps to 0
- *  so a clock skew never shows "-1 days ago". */
-export const daysSince = (iso: string, now: number = Date.now()) =>
-  Math.max(0, Math.floor((now - Date.parse(iso)) / 86_400_000))
-
-/** "today" / "1 day" / "6 days" -- the value half of a "days since" tile. */
-export const daysSinceLabel = (iso: string, now: number = Date.now()) => {
-  const d = daysSince(iso, now)
-  if (d === 0) return 'Today'
-  return `${d} ${d === 1 ? 'day' : 'days'}`
-}
-
-/** "Jun 19, 2026" from a full timestamp. The year matters here -- these are
- *  setup dates and projections that can sit well outside the current one. */
-export const monthDayYear = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-
-/**
- * Forward-looking counterpart to daysSinceLabel, for projected dates only.
- *
- * The hedging is baked into the label rather than left to the caller: these
- * numbers come out of a fitted rate, and "8 days" states a fact the data does
- * not support where "~8 days" does not. Sub-day values are worded instead,
- * because "Today" is the most factual-sounding thing a projection can say and
- * a tilde in front of a word reads as a typo.
- */
-export const projectedDaysLabel = (days: number) => {
-  if (days < 1) return 'Within a day'
-  if (days < 2) return 'About a day'
-  return `~${Math.round(days)} days`
-}
