@@ -48,6 +48,16 @@ services:
       HEALTH_MIN_HISTORY_DAYS: ${HEALTH_MIN_HISTORY_DAYS:-14}
       HEALTH_NO_VISIT_HOURS: ${HEALTH_NO_VISIT_HOURS:-18}
       HEALTH_COOLDOWN_HOURS: ${HEALTH_COOLDOWN_HOURS:-6}
+    # `docker compose watch` (or `up --watch`) only; plain `up` ignores this.
+    # Every image here is a built artifact -- pip-installed, dotnet-published,
+    # vite-built into nginx -- so there is nothing to hot-sync and each watch
+    # rule rebuilds the image and recreates the container.
+    develop:
+      watch:
+        - action: rebuild
+          path: ./ingester
+        - action: rebuild
+          path: ./db/migrations
 
   api:
     build:
@@ -80,6 +90,14 @@ services:
     # so this exists only for debugging a local stack.
     ports:
       - "127.0.0.1:${API_HOST_PORT:-8080}:8080"
+    develop:
+      watch:
+        - action: rebuild
+          path: ./api
+          ignore:
+            - bin/
+            - obj/
+            - .idea/
 
   web:
     build:
@@ -96,6 +114,15 @@ services:
     # Caddy can reach it.
     ports:
       - "127.0.0.1:${WEB_HOST_PORT:-3000}:80"
+    # A full production build per change. For UI work `npm run dev` in web/
+    # gives instant hot reload instead; this is for checking the nginx build.
+    develop:
+      watch:
+        - action: rebuild
+          path: ./web
+          ignore:
+            - node_modules/
+            - dist/
 
 volumes:
   pgdata:

@@ -1,4 +1,5 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import { Check } from 'lucide-react'
 import { useChangeKey } from '@/hooks/useMotion'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -24,7 +25,8 @@ interface LevelMeterProps {
    *  is the displayed percentage; for low-is-bad it is 100 - percentage. */
   warnAt?: number
   criticalAt?: number
-  hint?: string
+  /** Below the bar, so the bars of tiles in a row stay level with each other. */
+  hint?: ReactNode
   loading?: boolean
 }
 
@@ -67,21 +69,32 @@ export function LevelMeter({
   return (
     <Card className="gap-0 py-4 transition-shadow duration-200 hover:shadow-md">
       <CardContent className="px-4">
-        <div className="flex items-baseline justify-between">
+        {/* Wraps for the same reason StatTile's header does: two-up on a
+            phone, "Waste drawer" and "Filling up" don't fit on one line. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
           <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
             {Icon && <Icon className="size-3.5" aria-hidden />}
             {label}
           </p>
-          {/* Severity is stated in words as well as color -- never hue alone. */}
-          <span className="text-muted-foreground text-xs">{statusWord}</span>
+          {/* Severity is stated in words as well as color -- never hue alone.
+              The all-clear is the exception: a check reads faster than "OK",
+              and the hidden word keeps it stated for screen readers. */}
+          {severity === 'ok' ? (
+            <span className="text-[var(--status-good)]">
+              <Check className="size-3.5" strokeWidth={2.5} aria-hidden />
+              <span className="sr-only">{statusWord}</span>
+            </span>
+          ) : (
+            <span className="text-muted-foreground text-xs">{statusWord}</span>
+          )}
         </div>
 
         {loading ? (
-          <Skeleton className="mt-2 h-8 w-16" />
+          <Skeleton className="mt-2 h-7 w-16 sm:h-8" />
         ) : (
           <p
             key={changeKey}
-            className="lt-changed mt-1 text-3xl font-semibold tracking-tight"
+            className="lt-changed mt-1 text-2xl font-semibold tracking-tight sm:text-3xl"
           >
             {pct === null ? '--' : `${Math.round(pct)}%`}
           </p>
@@ -101,7 +114,7 @@ export function LevelMeter({
           />
         </div>
 
-        {hint && <p className="text-muted-foreground mt-2 text-xs">{hint}</p>}
+        {hint && <div className="text-muted-foreground mt-2 text-xs">{hint}</div>}
       </CardContent>
     </Card>
   )

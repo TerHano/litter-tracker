@@ -10,10 +10,8 @@ import {
   Recycle,
   RefreshCw,
   Settings,
-  Trash2,
 } from "lucide-react";
 import { BaselineProgress } from "@/components/BaselineProgress";
-import { DrawerForecastTile } from "@/components/DrawerForecastTile";
 import { EventsTable } from "@/components/EventsTable";
 import { HealthSignalsPanel } from "@/components/HealthSignalsPanel";
 import { IngestHealthBanner } from "@/components/IngestHealthBanner";
@@ -26,7 +24,6 @@ import { WeightChart } from "@/components/WeightChart";
 import { Button } from "@/components/ui/button";
 import { useSession, useSignOut } from "@/hooks/useAuth";
 import {
-  useDrawerForecast,
   useEvents,
   useHealthSignals,
   usePets,
@@ -34,12 +31,6 @@ import {
   useSummary,
   useWeights,
 } from "@/hooks/useLitterData";
-import {
-  dateTime,
-  daysSinceLabel,
-  monthDayYear,
-  shortDay,
-} from "@/lib/format";
 
 export function Dashboard() {
   // A view flag rather than a router: the app is one screen plus this, and a
@@ -57,26 +48,9 @@ export function Dashboard() {
   const weights = useWeights(pet?.id);
   const events = useEvents(robotId);
   const health = useHealthSignals(robotId);
-  const drawer = useDrawerForecast(robotId);
 
   const summaryFailed = summary.isError || robots.isError;
   const s = summary.data;
-  const visitsDelta =
-    s && s.sevenDayAverageVisits !== null
-      ? {
-          value: s.visitsToday - s.sevenDayAverageVisits,
-          label: "vs 7-day avg",
-        }
-      : null;
-
-  // Whisker's scoops-saved counter tracks the cycle count exactly on current
-  // firmware. Showing the same number twice reads as a bug, so it only earns
-  // its place in the caption when the two have diverged.
-  const scoopsSaved =
-    s && s.scoopsSavedCount !== null && s.scoopsSavedCount !== s.cycleCount
-      ? s.scoopsSavedCount
-      : null;
-
   if (showSettings) {
     return <NotificationSettings onBack={() => setShowSettings(false)} />;
   }
@@ -166,10 +140,10 @@ export function Dashboard() {
           <BaselineProgress data={health.data} />
         </div>
 
-        {/* Three across rather than four: six tiles fill two even rows, where
-            four columns would leave a ragged pair stranded on the second. */}
+        {/* Two-up on phones, four across on wide screens. Each tile is a number
+            and a caption, so a full-width tile was mostly empty space. */}
         <section
-          className="lt-enter grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          className="lt-enter grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
           style={{ animationDelay: "160ms" }}
           aria-label="Current status"
         >
@@ -177,45 +151,12 @@ export function Dashboard() {
             label="Visits today"
             icon={Footprints}
             value={s?.visitsToday ?? "--"}
-            delta={visitsDelta}
-            direction="neutral"
-            hint={
-              health.data?.frequency.baselineMeanPerDay != null
-                ? `Baseline ${health.data.frequency.baselineMeanPerDay.toFixed(1)}/day`
-                : undefined
-            }
             loading={summary.isPending && !summaryFailed}
           />
           <StatTile
             label="Clean cycles"
             icon={Recycle}
             value={s?.cycleCount?.toLocaleString() ?? "--"}
-            delta={
-              s ? { value: s.cyclesLastSevenDays, label: "in the last 7 days" } : null
-            }
-            direction="neutral"
-            hint={
-              // The odometer is the unit's own lifetime count, so it reaches
-              // back past the start of collection to setup day.
-              s?.setupDate
-                ? `${scoopsSaved ? `${scoopsSaved.toLocaleString()} scoops saved · ` : ""}Since ${monthDayYear(s.setupDate)}`
-                : undefined
-            }
-            loading={summary.isPending && !summaryFailed}
-          />
-          <StatTile
-            label="Drawer emptied"
-            icon={Trash2}
-            value={
-              s?.drawerEmptiedAt ? daysSinceLabel(s.drawerEmptiedAt) : "Not seen"
-            }
-            hint={
-              s?.drawerEmptiedAt
-                ? `Last emptied ${dateTime(s.drawerEmptiedAt)}`
-                : s?.stateHistoryFrom
-                  ? `None seen since ${shortDay(s.stateHistoryFrom.slice(0, 10))}`
-                  : undefined
-            }
             loading={summary.isPending && !summaryFailed}
           />
           <LevelMeter
@@ -233,10 +174,6 @@ export function Dashboard() {
             warnAt={50}
             criticalAt={80}
             loading={summary.isPending && !summaryFailed}
-          />
-          <DrawerForecastTile
-            data={drawer.data}
-            loading={drawer.isPending && !drawer.isError}
           />
         </section>
 

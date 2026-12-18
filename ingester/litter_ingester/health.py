@@ -64,6 +64,11 @@ class Alert:
         return f"{self.kind}:{self.subject_type}:{self.subject_id}"
 
 
+# Points below the drawer threshold an open alert must fall before it clears.
+# See _check_drawer.
+_DRAWER_HYSTERESIS = 10
+
+
 def _json(payload: dict[str, Any]) -> str:
     """numeric columns arrive as Decimal, which json.dumps refuses. Floats are
     right for a detail blob nothing does arithmetic on."""
@@ -101,8 +106,8 @@ class HealthMonitor:
     async def evaluate_once(self) -> None:
         async with self._pool.acquire() as conn:
             config = await conn.fetchrow(
-                "SELECT enabled, quiet_hours_start, quiet_hours_end, digest_hour "
-                "FROM notification_config WHERE id = 1"
+                "SELECT enabled, quiet_hours_start, quiet_hours_end, digest_hour, "
+                "drawer_alert_percent FROM notification_config WHERE id = 1"
             )
             if config is None or not config["enabled"]:
                 return
@@ -112,7 +117,7 @@ class HealthMonitor:
                 for row in await conn.fetch("SELECT kind, enabled FROM notification_prefs")
             }
 
-            alerts, evaluated = await self._collect(conn, prefs)
+            alerts, evaluated = await self._collect(conn, prefs, config)
 
             fired = [a.key for a in alerts]
             for alert in alerts:
@@ -123,7 +128,7 @@ class HealthMonitor:
             await self._maybe_digest(conn, config, prefs)
 
     async def _collect(
-        self, conn: asyncpg.Connection, prefs: dict[str, bool]
+        self, conn: asyncpg.Connection, prefs: dict[str, bool], config: asyncpg.Record
     ) -> tuple[list[Alert], list[str]]:
         """Returns the firing alerts, and the kinds that were actually checked.
 
@@ -157,6 +162,9 @@ class HealthMonitor:
         await self._check_duration(conn, prefs, robots, alerts, evaluated)
         await self._check_frequency(conn, prefs, robots, alerts, evaluated)
         await self._check_weight(conn, prefs, alerts, evaluated)
+        await self._check_drawer(
+            conn, prefs, int(config["drawer_alert_percent"]), alerts, evaluated
+        )
         return alerts, evaluated
 
     # --- signals ----------------------------------------------------------
@@ -532,6 +540,69 @@ class HealthMonitor:
 
     # --- persistence and dispatch ----------------------------------------
 
+    async def _check_drawer(
+        self,
+        conn: asyncpg.Connection,
+        prefs: dict[str, bool],
+        threshold: int,
+        alerts: list[Alert],
+        evaluated: list[str],
+    ) -> None:
+        """The waste drawer at or past the user's chosen level.
+
+        Not a cat signal and not baselined -- a plain threshold the user set.
+        It still sits behind the pipeline gate: a stale reading would either
+        alert on a drawer emptied hours ago or clear one that is overflowing.
+        """
+        if not prefs.get("drawer-level", True):
+            return
+        evaluated.append("drawer-level")
+
+        rows = await conn.fetch(
+            """
+            SELECT DISTINCT ON (s.robot_id)
+                   s.robot_id,
+                   COALESCE(NULLIF(r.name, ''), 'Litter-Robot') AS name,
+                   s.waste_drawer_level AS level,
+                   EXISTS (
+                       SELECT 1 FROM health_alerts a
+                       WHERE a.kind = 'drawer-level'
+                         AND a.subject_type = 'robot'
+                         AND a.subject_id = s.robot_id
+                         AND a.cleared_at IS NULL
+                   ) AS already_open
+            FROM robot_states s
+            JOIN robots r ON r.id = s.robot_id
+            WHERE s.waste_drawer_level IS NOT NULL
+            ORDER BY s.robot_id, s.observed_at DESC
+            """
+        )
+
+        for row in rows:
+            level = float(row["level"])
+            # Hysteresis: once open, the alert holds until the level falls
+            # well below the line. The drawer sensor wobbles a few points
+            # between readings, and without this a drawer hovering at the
+            # threshold would clear and re-notify on every wobble. Emptying
+            # drops it to near zero, which is what actually resets it.
+            line = threshold - _DRAWER_HYSTERESIS if row["already_open"] else threshold
+            if level < line:
+                continue
+            alerts.append(
+                Alert(
+                    kind="drawer-level",
+                    subject_type="robot",
+                    subject_id=row["robot_id"],
+                    severity="warning",
+                    title="Waste drawer needs emptying",
+                    body=(
+                        f"{row['name']}'s waste drawer is at {level:.0f}%, past the "
+                        f"{threshold}% you set. Worth emptying it soon."
+                    ),
+                    detail={"level": round(level), "threshold": threshold},
+                )
+            )
+
     async def _record(self, conn: asyncpg.Connection, alert: Alert) -> None:
         """Open the alert, or refresh the text of one already open.
 
@@ -750,7 +821,12 @@ class HealthMonitor:
                     / float(row["baseline_median"])
                     * 100.0
                 )
-                line += f" ({change:+.1f}% vs 30-day)"
+                # Words, not a sign: "down 1.2%" reads faster than "-1.2%".
+                if f"{abs(change):.1f}" == "0.0":
+                    line += " (steady vs 30-day)"
+                else:
+                    direction = "up" if change > 0 else "down"
+                    line += f" ({direction} {abs(change):.1f}% vs 30-day)"
             lines.append(line)
 
         open_alerts = await conn.fetch(

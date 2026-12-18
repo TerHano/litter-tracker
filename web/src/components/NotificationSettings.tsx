@@ -42,6 +42,14 @@ const SEVERITY = {
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
+/** 30-100% in fives. Below 30 the drawer is barely used, and finer steps
+ *  than five are past what the drawer sensor can tell apart. A value saved
+ *  outside the list (the API allows 10-100) is added so it still shows. */
+const drawerLevels = (current: number) =>
+  [...new Set([...Array.from({ length: 15 }, (_, i) => 30 + i * 5), current])].sort(
+    (a, b) => a - b,
+  )
+
 const hourLabel = (hour: number) => {
   const suffix = hour < 12 ? 'am' : 'pm'
   const twelve = hour % 12 === 0 ? 12 : hour % 12
@@ -261,9 +269,9 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
               <CardHeader>
                 <CardTitle className="text-lg">What to send</CardTitle>
                 <CardDescription>
-                  Only things the Whisker app does not already tell you. Drawer full,
-                  litter low, faults and offline alerts stay in Whisker rather than
-                  arriving twice.
+                  Only things the Whisker app does not already tell you. Litter low,
+                  faults and offline alerts stay in Whisker rather than arriving
+                  twice.
                 </CardDescription>
               </CardHeader>
               <CardContent className="divide-y">
@@ -291,6 +299,32 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
                           </span>
                         </div>
                         <p className="text-muted-foreground text-sm">{kind.description}</p>
+                        {kind.kind === 'drawer-level' && kind.enabled && (
+                          <div className="flex flex-wrap items-center gap-2 pt-2 text-sm">
+                            <span className="text-muted-foreground">Alert at</span>
+                            <Select
+                              value={String(config.drawerAlertPercent)}
+                              disabled={!config.enabled}
+                              onValueChange={(value) =>
+                                update.mutate({
+                                  config: { ...config, drawerAlertPercent: Number(value) },
+                                })
+                              }
+                            >
+                              <SelectTrigger className="w-24" aria-label="Drawer alert level">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {drawerLevels(config.drawerAlertPercent).map((pct) => (
+                                  <SelectItem key={pct} value={String(pct)}>
+                                    {pct}%
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <span className="text-muted-foreground">full</span>
+                          </div>
+                        )}
                       </div>
                       <Toggle
                         checked={kind.enabled}

@@ -30,7 +30,8 @@ public static class NotificationEndpoints
                 SELECT enabled AS Enabled,
                        quiet_hours_start AS QuietHoursStart,
                        quiet_hours_end   AS QuietHoursEnd,
-                       digest_hour       AS DigestHour
+                       digest_hour       AS DigestHour,
+                       drawer_alert_percent AS DrawerAlertPercent
                 FROM notification_config WHERE id = 1
                 """, cancellationToken: ct));
 
@@ -60,6 +61,10 @@ public static class NotificationEndpoints
                     return Results.BadRequest("Quiet hours must be between 0 and 23.");
                 if (c.DigestHour is < 0 or > 23)
                     return Results.BadRequest("Digest hour must be between 0 and 23.");
+                // Mirrors the CHECK in migration 006, so a bad value is a 400
+                // with a reason rather than a constraint violation and a 500.
+                if (c.DrawerAlertPercent is < 10 or > 100)
+                    return Results.BadRequest("Drawer alert level must be between 10 and 100.");
             }
 
             await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -74,6 +79,7 @@ public static class NotificationEndpoints
                            quiet_hours_start = @QuietHoursStart,
                            quiet_hours_end   = @QuietHoursEnd,
                            digest_hour       = @DigestHour,
+                           drawer_alert_percent = @DrawerAlertPercent,
                            updated_at        = now()
                      WHERE id = 1
                     """, cfg, tx, cancellationToken: ct));
@@ -108,7 +114,7 @@ public static class NotificationEndpoints
             return Results.NoContent();
         })
             .WithName("UpdateNotificationSettings")
-            .WithSummary("Toggle notifications, quiet hours, and the daily digest.");
+            .WithSummary("Toggle notifications, quiet hours, the daily digest, and the drawer alert level.");
 
         group.MapGet("/notifications/alerts", async (
             int? limit,

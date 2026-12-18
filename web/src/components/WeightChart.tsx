@@ -35,14 +35,23 @@ interface Props {
  * narrow band, and anchoring to zero would flatten the signal that matters.
  * The axis labels make the range explicit so the scale can't mislead.
  */
+const CHART_WINDOW_DAYS = 7
+
 export function WeightChart({ data, loading, petName, trend, hasBaseline, isError, onRetry }: Props) {
   // A numeric time axis, not a category axis. With categories Recharts picks
   // ticks by index, so several readings on one day produced repeated labels
   // ("Jul 29, Jul 29"). Positions now reflect real elapsed time.
-  const rows = useMemo(
-    () => (data ?? []).map((d) => ({ ...d, t: Date.parse(d.recordedAt) })),
-    [data],
-  )
+  //
+  // Only the last week is plotted. Over months the line was a dense scribble;
+  // a week shows each reading and keeps the y-axis tight on recent movement.
+  // Long-run drift isn't lost -- the health signals compare against the
+  // 28-day baseline and the bands drawn here come from it.
+  const rows = useMemo(() => {
+    const cutoff = Date.now() - CHART_WINDOW_DAYS * 24 * 60 * 60 * 1000
+    return (data ?? [])
+      .map((d) => ({ ...d, t: Date.parse(d.recordedAt) }))
+      .filter((d) => d.t >= cutoff)
+  }, [data])
 
   // Bands only exist once the baseline does.
   const bands = hasBaseline ? trend : undefined
@@ -52,7 +61,9 @@ export function WeightChart({ data, loading, petName, trend, hasBaseline, isErro
   // thresholds -- this one answers "what does he weigh lately", not "has he
   // dropped 5%".
   const MEDIAN_WINDOW_DAYS = 30
-  const latest = rows[rows.length - 1]
+  // From all readings, not just the plotted week, so a quiet week still shows
+  // the last weigh-in.
+  const latest = data?.[data.length - 1]
   const median30 = medianOverLastDays(data ?? [], MEDIAN_WINDOW_DAYS)
 
   const first = rows[0]?.weight
@@ -67,13 +78,13 @@ export function WeightChart({ data, loading, petName, trend, hasBaseline, isErro
           {loading
             ? 'Loading…'
             : rows.length === 0
-              ? 'No weight readings yet.'
-              : change === null
-                ? `${rows.length} readings.`
-                : `${change >= 0 ? '+' : ''}${change.toFixed(2)} lb across ${rows.length} readings. Scale is zoomed to the observed range.`}
+              ? (data?.length ?? 0) > 0
+                ? `No readings in the last ${CHART_WINDOW_DAYS} days.`
+                : 'No weight readings yet.'
+              : `${changeSentence(change!, petName)} over the last ${CHART_WINDOW_DAYS} days (${rows.length} reading${rows.length === 1 ? '' : 's'}). Scale is zoomed to the observed range.`}
         </CardDescription>
       </CardHeader>
-      {!loading && rows.length > 0 && (
+      {!loading && latest && (
         <div className="flex flex-wrap gap-x-10 gap-y-3 px-6">
           <Figure
             label="Latest"
@@ -108,6 +119,18 @@ export function WeightChart({ data, loading, petName, trend, hasBaseline, isErro
       </CardContent>
     </Card>
   )
+}
+
+/**
+ * The change as a sentence rather than a signed number: "Sunny lost 0.35 lb"
+ * reads at a glance, where "-0.35 lb" makes you parse the sign. Rounded before
+ * choosing the verb, so a change that displays as 0.00 is never "lost 0.00".
+ */
+function changeSentence(change: number, petName?: string | null) {
+  const amount = Math.abs(change).toFixed(2)
+  if (amount === '0.00') return `${petName || 'Weight'} held steady`
+  if (!petName) return `Weight ${change > 0 ? 'up' : 'down'} ${amount} lb`
+  return `${petName} ${change > 0 ? 'gained' : 'lost'} ${amount} lb`
 }
 
 /** A labelled headline number. Proportional figures, not tabular: these are

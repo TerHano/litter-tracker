@@ -3,6 +3,7 @@ import { api } from '@/lib/api'
 
 /** The ingester reconciles every 5 minutes, so anything faster than about a
  *  minute is wasted requests against unchanged data. */
+const DAY = 24 * 60 * 60 * 1000
 const MINUTE = 60_000
 
 export const useRobots = () =>
@@ -23,16 +24,6 @@ export const useSummary = (robotId?: string) =>
   useQuery({
     queryKey: ['summary', robotId],
     queryFn: ({ signal }) => api.summary({ robotId }, signal),
-    refetchInterval: MINUTE,
-    enabled: robotId !== undefined,
-  })
-
-// Refetched on the summary's cadence rather than the charts': it sits in the
-// same tile row and a slower interval would leave the two disagreeing.
-export const useDrawerForecast = (robotId?: string) =>
-  useQuery({
-    queryKey: ['drawer-forecast', robotId],
-    queryFn: ({ signal }) => api.drawerForecast({ robotId }, signal),
     refetchInterval: MINUTE,
     enabled: robotId !== undefined,
   })
@@ -64,7 +55,17 @@ export const useVisitsHourly = (robotId: string | undefined, days: number) =>
 export const useWeights = (petId: string | undefined) =>
   useQuery({
     queryKey: ['weights', petId],
-    queryFn: ({ signal }) => api.weights(petId!, { limit: 365 }, signal),
+    // The last 30 days: the chart plots the final 7 and the headline median
+    // spans all 30. Bounded by date rather than by count -- the endpoint
+    // returns oldest-first, so a count limit would eventually serve the
+    // oldest readings and drop the newest. Computed per fetch so the window
+    // moves with each refetch without churning the query key.
+    queryFn: ({ signal }) =>
+      api.weights(
+        petId!,
+        { from: new Date(Date.now() - 30 * DAY).toISOString(), limit: 5000 },
+        signal,
+      ),
     refetchInterval: 15 * MINUTE,
     enabled: Boolean(petId),
   })
