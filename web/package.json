@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:docker": "API_PROXY_TARGET=http://localhost:${API_HOST_PORT:-8080} vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
