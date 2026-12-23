@@ -388,7 +388,8 @@ If the session dies (token expiry, Whisker API change), the supervisor logs it,
 records a failed `sync_runs` row, and rebuilds the whole session after 60s.
 
 **Watch `sync_runs`.** The failure mode of an unofficial API is silence, not an
-exception you'll notice. Have the .NET API expose something like:
+exception you'll notice. `GET /health/ingest` exposes this, and the dashboard's
+banner reads it. The underlying query is roughly:
 
 ```sql
 SELECT max(finished_at) FILTER (WHERE error IS NULL) AS last_good,
@@ -427,7 +428,7 @@ FROM robot_states ORDER BY observed_at DESC LIMIT 500;
 
 ## The API
 
-ASP.NET Core 9 minimal API on `http://localhost:8080`. Read-only apart from
+ASP.NET Core 10 minimal API on `http://localhost:8080`. Read-only apart from
 the two notification-preference tables — see
 [The settings page](#the-settings-page).
 
@@ -501,12 +502,23 @@ which one you're looking at.
 
 To go back to the fully containerized stack: `docker compose up -d` .
 
+Other ways to run it:
+
+- **VS Code:** the `Dev: API + Web` launch config starts `db` + `ingester` in
+  Docker and the Vite dev server, then runs the API under the debugger.
+- **`docker compose watch`:** rebuilds a service's image whenever its source
+  changes. Every image is a built artifact, so this is a full rebuild per
+  change. Use it to check the production builds, not for day-to-day UI work.
+- **`npm run dev:docker`** (in `web/`): Vite against the `api` *container*
+  (`:8080`) instead of `dotnet run` (`:5020`).
+
 ### Schema changes
 
-The model is scaffolded from the live database:
+The model is scaffolded from the live database (5433 is the host port the
+`db` container publishes):
 
 ```bash
-dotnet ef dbcontext scaffold "Host=localhost;Port=5432;Database=litter;Username=litter;Password=..." \
+dotnet ef dbcontext scaffold "Host=localhost;Port=5433;Database=litter;Username=litter;Password=..." \
   Npgsql.EntityFrameworkCore.PostgreSQL -o Models --context LitterDbContext \
   --context-dir Data --no-onconfiguring \
   --table robots --table robot_states --table robot_events \
@@ -515,7 +527,14 @@ dotnet ef dbcontext scaffold "Host=localhost;Port=5432;Database=litter;Username=
 
 Do **not** add EF migrations. The Python ingester owns the schema via
 `db/migrations/*.sql`; two migration systems on one database will fight. To
-change the schema: add `002_*.sql`, restart the ingester, re-scaffold.
+change the schema: add the next numbered file in `db/migrations/` (forward-only,
+never edit an applied one), restart the ingester, and re-scaffold if you
+changed a scaffolded table.
+
+Only the six tables from `001_init.sql` are scaffolded. Tables added later
+(`health_alerts`, `notification_*`) are read with Dapper and raw SQL in their
+endpoints. Keep the `--table` list as it is unless you mean to move a table
+into the EF model.
 
 DTOs in `api/Dtos.cs` are deliberately separate from the scaffolded entities, so
 regenerating the model doesn't silently change the public API contract.
@@ -535,15 +554,18 @@ ingester/
   Dockerfile           Build context is the repo root (needs db/)
 api/
   Models/, Data/       Scaffolded from the database -- regenerate, don't edit
-  Dtos.cs              Response contracts
-  Endpoints/           Robot, Event, Pet, Stats, Health, Notification
+  Dtos.cs              Response contracts (mirrored by web/src/lib/api.ts)
+  Auth/                Shared-password login, session cookie, hash-password command
+  Endpoints/           Robot, Event, Pet, Stats, Health, HealthSignals, Notification
   Program.cs           DI, CORS, endpoint wiring
-docker-compose.yml
+web/                   React + Vite dashboard -- see web/README.md
+  nginx.conf           Production server: static files + /api proxy
+.github/workflows/     Build images, push to GHCR, deploy
+docker-compose.yml     Local / base stack
+docker-compose.prod.yml  Production overrides (GHCR images, joins the Caddy network)
 ```
 
-## Next: the frontend
+## The frontend
 
-`docker compose up` gives you `db`, `ingester`, and `api`. A Vite React app on
-`http://localhost:5173` is already allowed by CORS (change with
-`FRONTEND_ORIGIN`). The three charts worth building first are visits-daily with
-a 7-day rolling mean, the weight series, and the hour-of-day histogram.
+The dashboard in `web/` is documented in [web/README.md](web/README.md):
+structure, data fetching, auth gating, and conventions.
