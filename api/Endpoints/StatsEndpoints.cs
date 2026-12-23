@@ -67,13 +67,12 @@ public static class StatsEndpoints
                 """;
 
             await using var conn = await dataSource.OpenConnectionAsync(ct);
-            // Dapper materializes a Postgres `date` as DateTime, so map through
-            // a row type rather than binding the DateOnly DTO directly.
-            var rows = await conn.QueryAsync<DailyVisitsRow>(new CommandDefinition(sql,
+            // Npgsql 10 materializes Postgres `date` natively as DateOnly, so
+            // Dapper binds directly to DailyVisitsDto.
+            var rows = await conn.QueryAsync<DailyVisitsDto>(new CommandDefinition(sql,
                 new { tz = timezone, window, robotId, code = EventEndpoints.CatDetectedCode },
                 cancellationToken: ct));
-            return Results.Ok(rows.Select(r =>
-                new DailyVisitsDto(DateOnly.FromDateTime(r.Day), r.Visits)));
+            return Results.Ok(rows);
         })
             .WithName("GetDailyVisits")
             .WithSummary("Cat visits per day, zero-filled, in the given timezone.")
@@ -147,7 +146,7 @@ public static class StatsEndpoints
                 cancellationToken: ct));
 
             return Results.Ok(rows.Select(r => new WeeklyVisitsDto(
-                DateOnly.FromDateTime(r.WeekStart),
+                r.WeekStart,
                 r.Visits,
                 r.DaysCovered,
                 r.DaysCovered < 7)));
@@ -474,9 +473,7 @@ public static class StatsEndpoints
 
     private record HourlyVisits(int Hour, int Visits);
 
-    private record DailyVisitsRow(DateTime Day, int Visits);
-
-    private record WeeklyRow(DateTime WeekStart, int Visits, int DaysCovered);
+    private record WeeklyRow(DateOnly WeekStart, int Visits, int DaysCovered);
 
     internal static string ResolveTimezone(string? tz, IConfiguration config) =>
         string.IsNullOrWhiteSpace(tz)
