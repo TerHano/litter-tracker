@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "api: build",
-      "program": "${workspaceFolder}/api/bin/Debug/net9.0/LitterTracker.Api.dll",
+      "program": "${workspaceFolder}/api/bin/Debug/net10.0/LitterTracker.Api.dll",
       "cwd": "${workspaceFolder}/api",
       "stopAtEntry": false,
       "console": "internalConsole",

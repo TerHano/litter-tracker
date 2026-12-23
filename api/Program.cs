@@ -17,9 +17,15 @@ if (args is ["hash-password", ..])
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Litter")
-    ?? throw new InvalidOperationException(
-        "ConnectionStrings__Litter is not configured.");
+// appsettings.json defines ConnectionStrings:Litter as "", so null-coalescing
+// alone would let an unconfigured startup through and crash lazily on every
+// request with Npgsql's "Value cannot be null. (Parameter 'Host')".
+var connectionString = builder.Configuration.GetConnectionString("Litter");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "ConnectionStrings:Litter is not configured. Set ConnectionStrings__Litter in the environment or via `dotnet user-secrets`.");
+}
 
 // One Npgsql data source shared by EF and the Dapper stats queries, so there
 // is a single connection pool rather than two.

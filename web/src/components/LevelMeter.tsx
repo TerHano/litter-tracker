@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { AlertTriangle, Check, CircleAlert } from 'lucide-react'
 import { useChangeKey } from '@/hooks/useMotion'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -78,11 +78,30 @@ export function LevelMeter({
           </p>
           {/* Severity is stated in words as well as color -- never hue alone.
               The all-clear is the exception: a check reads faster than "OK",
-              and the hidden word keeps it stated for screen readers. */}
-          {severity === 'ok' ? (
+              and the hidden word keeps it stated for screen readers. Warning
+              and critical keep foreground ink for text contrast while pairing
+              a status-tinted icon so they stand apart from "No reading". */}
+          {loading ? null : severity === 'ok' ? (
             <span className="text-[var(--status-good)]">
               <Check className="size-3.5" strokeWidth={2.5} aria-hidden />
               <span className="sr-only">{statusWord}</span>
+            </span>
+          ) : severity === 'warning' || severity === 'critical' ? (
+            <span className="text-foreground flex items-center gap-1 text-xs font-medium">
+              {severity === 'critical' ? (
+                <CircleAlert
+                  className="size-3.5 shrink-0"
+                  style={{ color: 'var(--status-critical)' }}
+                  aria-hidden
+                />
+              ) : (
+                <AlertTriangle
+                  className="size-3.5 shrink-0"
+                  style={{ color: 'var(--status-warning)' }}
+                  aria-hidden
+                />
+              )}
+              {statusWord}
             </span>
           ) : (
             <span className="text-muted-foreground text-xs">{statusWord}</span>
@@ -114,7 +133,9 @@ export function LevelMeter({
           />
         </div>
 
-        {hint && <div className="text-muted-foreground mt-2 text-xs">{hint}</div>}
+        {!loading && hint && (
+          <div className="text-muted-foreground mt-2 text-xs">{hint}</div>
+        )}
       </CardContent>
     </Card>
   )
