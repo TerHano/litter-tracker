@@ -51,9 +51,10 @@ export function HealthSignalsPanel({ data, loading, petName, isError, onRetry }:
   const needsBaseline = data && !data.hasBaseline
 
   // Given more visual weight than the charts: this panel is the reason the
-  // project exists, and previously read as just another card.
+  // project exists, and previously read as just another card. Card uses ring-1
+  // rather than border, so emphasis overrides the ring color.
   return (
-    <Card className="border-foreground/15 shadow-sm">
+    <Card className="ring-foreground/20 shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg"><HeartPulse className="text-muted-foreground size-4" aria-hidden />Health signals</CardTitle>
         <CardDescription>
@@ -104,16 +105,21 @@ function SignalRow({
 }) {
   const s = SEVERITY[signal.severity]
   const Icon = s.icon
-  const emphasize = signal.severity === 'Critical'
+  const rowTone =
+    signal.severity === 'Critical'
+      ? 'border-[var(--status-critical)]/40 bg-[var(--status-critical)]/5'
+      : signal.severity === 'Warning'
+        ? 'border-[var(--status-warning)]/40 bg-[var(--status-warning)]/5'
+        : ''
+  const wordTone =
+    signal.severity === 'Critical' || signal.severity === 'Warning'
+      ? 'text-foreground font-medium'
+      : 'text-muted-foreground'
 
   return (
     <div
       style={{ animationDelay: `${index * 90}ms` }}
-      className={
-        emphasize
-          ? 'lt-row flex gap-3 rounded-lg border border-[var(--status-critical)]/40 bg-[var(--status-critical)]/5 p-3'
-          : 'lt-row flex gap-3 rounded-lg border p-3'
-      }
+      className={`lt-row flex gap-3 rounded-lg border p-3 ${rowTone}`}
     >
       <Icon
         className="mt-0.5 size-4 shrink-0"
@@ -123,8 +129,10 @@ function SignalRow({
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-sm font-medium">{signal.title}</span>
-          {/* The word carries the state; the color only reinforces it. */}
-          <span className="text-muted-foreground text-xs">{s.word}</span>
+          {/* The word carries the state; the color only reinforces it. Warning
+              and critical use foreground ink rather than yellow/red text so
+              contrast holds in both light and dark modes. */}
+          <span className={`text-xs ${wordTone}`}>{s.word}</span>
         </div>
         <p className="text-muted-foreground text-sm">{signal.detail}</p>
         {signal.observedAt && (

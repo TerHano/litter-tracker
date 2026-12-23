@@ -43,11 +43,15 @@ function AuthGate() {
   // a slow or unreachable API no longer looks like a broken page.
   if (session.isPending) return <AppLoading />
 
-  // A failed session check means the API is unreachable. The login card is
-  // still the right screen -- submitting it reports the real problem.
+  // A failed session check means the API is unreachable. Show the login card
+  // with an upfront server-unreachable notice so the user does not have to
+  // type their password first to discover the backend is down.
   if (session.data?.authenticated !== true) {
     return (
       <LoginCard
+        unreachable={session.isError}
+        retrying={session.isFetching}
+        onRetrySession={() => void session.refetch()}
         onAuthenticated={() => {
           queryClient.setQueryData<Session>(SESSION_KEY, {
             authRequired: true,

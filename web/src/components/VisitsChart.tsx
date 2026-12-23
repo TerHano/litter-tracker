@@ -50,9 +50,11 @@ export function VisitsChart({ robotId, unavailable, onRetry }: Props) {
   const days = Number(dayRange)
   const weeks = Number(weekRange)
 
-  const daily = useVisitsDaily(robotId, days)
-  const weekly = useVisitsWeekly(robotId, weeks)
   const isWeek = granularity === 'week'
+  // Only fetch and poll the active tab so the hidden granularity does not
+  // burn requests in the background.
+  const daily = useVisitsDaily(robotId, days, !isWeek)
+  const weekly = useVisitsWeekly(robotId, weeks, isWeek)
   const active = isWeek ? weekly : daily
   const failed = unavailable || active.isError
 

@@ -4,9 +4,14 @@ import {
   BellOff,
   CircleAlert,
   Info,
+  LogOut,
+  Monitor,
   Moon,
+  Sun,
   TriangleAlert,
+  X,
 } from 'lucide-react'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -23,12 +28,15 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { WidgetError } from '@/components/WidgetError'
+import { useSession, useSignOut } from '@/hooks/useAuth'
 import {
   useNotificationAlerts,
   useNotificationSettings,
   useUpdateNotificationSettings,
 } from '@/hooks/useNotificationSettings'
+import { useThemePreference, type ThemePreference } from '@/hooks/useThemeSync'
 import type { NotificationSeverity } from '@/lib/api'
 import { dateTime } from '@/lib/format'
 
@@ -78,7 +86,7 @@ function Toggle({
       aria-labelledby={labelId}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`focus-visible:ring-ring relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`focus-visible:ring-ring relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:-inset-x-0.5 after:-inset-y-2.5 after:content-[''] ${
         checked ? 'bg-primary' : 'bg-input'
       }`}
     >
@@ -95,6 +103,9 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
   const settings = useNotificationSettings()
   const alerts = useNotificationAlerts()
   const update = useUpdateNotificationSettings()
+  const session = useSession()
+  const signOut = useSignOut()
+  const [theme, setTheme] = useThemePreference()
   const [showHistory, setShowHistory] = useState(false)
 
   const data = settings.data
@@ -110,16 +121,75 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
     <div className="lt-safe bg-background min-h-svh">
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
         <header className="flex items-center gap-3">
-          <Button variant="ghost" onClick={onBack} aria-label="Back to dashboard">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onBack}
+            aria-label="Back to dashboard"
+          >
             <ArrowLeft className="size-4" aria-hidden />
           </Button>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
             <p className="text-muted-foreground text-sm">
-              Pushed to your phone through ntfy.
+              Appearance and phone notifications through ntfy.
             </p>
           </div>
         </header>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Appearance</CardTitle>
+            <CardDescription>
+              Follow your device theme or pin light or dark mode.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Tabs
+              value={theme}
+              onValueChange={(value) => setTheme(value as ThemePreference)}
+            >
+              <TabsList>
+                <TabsTrigger value="system">
+                  <Monitor className="size-3.5" aria-hidden />
+                  System
+                </TabsTrigger>
+                <TabsTrigger value="light">
+                  <Sun className="size-3.5" aria-hidden />
+                  Light
+                </TabsTrigger>
+                <TabsTrigger value="dark">
+                  <Moon className="size-3.5" aria-hidden />
+                  Dark
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </CardContent>
+        </Card>
+
+        {update.isError && (
+          <Alert className="border-[var(--status-critical)]/40 bg-[var(--status-critical)]/5">
+            <TriangleAlert
+              className="size-4 text-[var(--status-critical)]"
+              aria-hidden
+            />
+            <AlertTitle>Couldn't save setting</AlertTitle>
+            <AlertDescription>
+              The server did not accept the change, so it was reverted. Try
+              again in a moment.
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => update.reset()}
+                aria-label="Dismiss error"
+              >
+                <X className="size-3.5" aria-hidden />
+              </Button>
+            </AlertAction>
+          </Alert>
+        )}
 
         {settings.isError && (
           <WidgetError what="notification settings" onRetry={() => void settings.refetch()} />
@@ -128,7 +198,7 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
         {settings.isPending && <Skeleton className="h-64 w-full" />}
 
         {data && !data.deliveryConfigured && (
-          <Card className="border-[var(--status-warning)]/40">
+          <Card className="bg-[var(--status-warning)]/5 ring-[var(--status-warning)]/40">
             <CardContent className="flex items-start gap-3 py-4 text-sm">
               <BellOff
                 className="mt-0.5 size-4 shrink-0"
@@ -166,7 +236,9 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
                   />
                 </div>
 
-                <div className="space-y-3 border-t pt-4">
+                <div
+                  className={`space-y-3 border-t pt-4 transition-opacity ${!config.enabled ? 'opacity-60' : ''}`}
+                >
                   <div className="flex items-center justify-between gap-4">
                     <span
                       id="quiet-switch"
@@ -178,6 +250,7 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
                     <Toggle
                       checked={quietOn}
                       labelId="quiet-switch"
+                      disabled={!config.enabled}
                       onChange={(on) =>
                         update.mutate({
                           config: {
@@ -199,6 +272,7 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
                       <span className="text-muted-foreground">From</span>
                       <Select
                         value={String(config.quietHoursStart)}
+                        disabled={!config.enabled}
                         onValueChange={(value) =>
                           update.mutate({
                             config: { ...config, quietHoursStart: Number(value) },
@@ -219,6 +293,7 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
                       <span className="text-muted-foreground">until</span>
                       <Select
                         value={String(config.quietHoursEnd)}
+                        disabled={!config.enabled}
                         onValueChange={(value) =>
                           update.mutate({
                             config: { ...config, quietHoursEnd: Number(value) },
@@ -240,11 +315,14 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
                   )}
                 </div>
 
-                <div className="space-y-3 border-t pt-4">
+                <div
+                  className={`space-y-3 border-t pt-4 transition-opacity ${!config.enabled ? 'opacity-60' : ''}`}
+                >
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="text-muted-foreground">Send the daily summary at</span>
                     <Select
                       value={String(config.digestHour)}
+                      disabled={!config.enabled}
                       onValueChange={(value) =>
                         update.mutate({ config: { ...config, digestHour: Number(value) } })
                       }
@@ -274,7 +352,9 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
                   twice.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="divide-y">
+              <CardContent
+                className={`divide-y transition-opacity ${!config.enabled ? 'opacity-60' : ''}`}
+              >
                 {data.kinds.map((kind) => {
                   const severity = SEVERITY[kind.severity]
                   const Icon = severity.icon
@@ -352,6 +432,12 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
                   <Button variant="outline" onClick={() => setShowHistory(true)}>
                     Show history
                   </Button>
+                ) : alerts.isError ? (
+                  <WidgetError
+                    what="recent alerts"
+                    onRetry={() => void alerts.refetch()}
+                    height="h-[140px]"
+                  />
                 ) : alerts.isPending ? (
                   <Skeleton className="h-24 w-full" />
                 ) : alerts.data?.length ? (
@@ -389,6 +475,28 @@ export function NotificationSettings({ onBack }: { onBack: () => void }) {
               marked urgent is worth acting on the same day.
             </p>
           </>
+        )}
+
+        {session.data?.authRequired && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Session</CardTitle>
+              <CardDescription>
+                Sign out on this device. You will need the dashboard password to
+                sign back in.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                variant="outline"
+                onClick={() => signOut.mutate()}
+                disabled={signOut.isPending}
+              >
+                <LogOut data-icon="inline-start" aria-hidden />
+                {signOut.isPending ? 'Signing out…' : 'Sign out'}
+              </Button>
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>

@@ -87,6 +87,14 @@ export function DayPlot({ data }: { data: DailyVisits[] | undefined }) {
 
   const hasMean = rows.some((r) => r.mean !== null)
 
+  if (rows.length === 0) {
+    return (
+      <div className="text-muted-foreground flex h-[260px] items-center justify-center text-sm">
+        No visits recorded yet.
+      </div>
+    )
+  }
+
   return (
     <ChartContainer config={dayConfig} className="h-[260px] w-full">
       <ComposedChart data={rows} margin={{ left: -16, right: 8, top: 4 }}>
@@ -107,7 +115,7 @@ export function DayPlot({ data }: { data: DailyVisits[] | undefined }) {
           tickMargin={4}
         />
         <ChartTooltip
-          cursor={false}
+          cursor={{ fill: 'var(--muted)', opacity: 0.45 }}
           content={
             <ChartTooltipContent labelFormatter={(label) => fullDay(String(label))} />
           }
@@ -142,6 +150,14 @@ export function DayPlot({ data }: { data: DailyVisits[] | undefined }) {
 export function WeekPlot({ data }: { data: WeeklyVisits[] | undefined }) {
   const rows = data ?? []
 
+  if (rows.length === 0) {
+    return (
+      <div className="text-muted-foreground flex h-[260px] items-center justify-center text-sm">
+        No visits recorded yet.
+      </div>
+    )
+  }
+
   return (
     <ChartContainer config={weekConfig} className="h-[260px] w-full">
       <BarChart data={rows} margin={{ left: -16, right: 8, top: 4 }}>
@@ -162,7 +178,7 @@ export function WeekPlot({ data }: { data: WeeklyVisits[] | undefined }) {
           tickMargin={4}
         />
         <ChartTooltip
-          cursor={false}
+          cursor={{ fill: 'var(--muted)', opacity: 0.45 }}
           content={
             <ChartTooltipContent
               labelFormatter={(_label, payload) => {
@@ -200,17 +216,30 @@ export function WeekPlot({ data }: { data: WeeklyVisits[] | undefined }) {
 
 // --- Time of day ---------------------------------------------------------
 
+const HOURLY_TICKS = [0, 3, 6, 9, 12, 15, 18, 21]
+
 export function HourlyPlot({ data }: { data: HourlyVisits[] | undefined }) {
+  const rows = data ?? []
+
+  if (rows.length === 0) {
+    return (
+      <div className="text-muted-foreground flex h-[220px] items-center justify-center text-sm">
+        No time-of-day data yet.
+      </div>
+    )
+  }
+
   return (
     <ChartContainer config={hourConfig} className="h-[220px] w-full">
-      <BarChart data={data} margin={{ left: -16, right: 8, top: 4 }}>
+      <BarChart data={rows} margin={{ left: -16, right: 8, top: 4 }}>
         <CartesianGrid vertical={false} stroke="var(--border)" />
         <XAxis
           dataKey="hour"
           tickLine={false}
           axisLine={false}
           tickMargin={8}
-          interval={2}
+          ticks={HOURLY_TICKS}
+          minTickGap={18}
           tickFormatter={(h) => hourTick(Number(h))}
         />
         <YAxis
@@ -221,7 +250,7 @@ export function HourlyPlot({ data }: { data: HourlyVisits[] | undefined }) {
           tickMargin={4}
         />
         <ChartTooltip
-          cursor={false}
+          cursor={{ fill: 'var(--muted)', opacity: 0.45 }}
           content={
             <ChartTooltipContent
               // Read the hour off the row, not off `label`: shadcn's
@@ -259,10 +288,13 @@ export type WeightRow = WeightReading & { t: number }
 export function WeightPlot({
   rows,
   bands,
+  showCritical = false,
 }: {
   rows: WeightRow[]
   /** Clinical reference lines, already gated on a real baseline existing. */
   bands: WeightTrend | undefined
+  /** Whether to draw and include the -10% critical line in the y-domain. */
+  showCritical?: boolean
 }) {
   // One tick per distinct local day, thinned to at most six, so a label can
   // never repeat regardless of how many readings land in a day.
@@ -274,16 +306,28 @@ export function WeightPlot({
     return days.filter((_, i) => i % step === 0)
   }, [rows])
 
-  // Keep the warn band inside the visible range; otherwise a healthy cat's
-  // chart clips the very line that gives the numbers meaning.
+  // Pad the time domain when there is only one reading; otherwise dataMin ===
+  // dataMax collapses the axis and hides the single point.
+  const xDomain = useMemo((): [number | 'dataMin', number | 'dataMax'] => {
+    if (rows.length === 1) {
+      const halfDay = 12 * 60 * 60 * 1000
+      return [rows[0].t - halfDay, rows[0].t + halfDay]
+    }
+    return ['dataMin', 'dataMax']
+  }, [rows])
+
+  // Keep the active reference bands inside the visible range; otherwise a
+  // healthy cat's chart clips the very line that gives the numbers meaning.
   const yDomain = useMemo(() => {
-    const warn = bands?.warnBelow ?? null
+    const floorBand = showCritical
+      ? (bands?.criticalBelow ?? bands?.warnBelow ?? null)
+      : (bands?.warnBelow ?? null)
     return ([dataMin, dataMax]: readonly [number, number]) =>
       [
-        (warn === null ? dataMin : Math.min(dataMin, warn)) - 0.15,
+        (floorBand === null ? dataMin : Math.min(dataMin, floorBand)) - 0.15,
         dataMax + 0.3,
       ] as [number, number]
-  }, [bands?.warnBelow])
+  }, [bands?.criticalBelow, bands?.warnBelow, showCritical])
 
   return (
     <ChartContainer config={weightConfig} className="h-[240px] w-full">
@@ -293,7 +337,7 @@ export function WeightPlot({
           dataKey="t"
           type="number"
           scale="time"
-          domain={['dataMin', 'dataMax']}
+          domain={xDomain}
           ticks={ticks}
           tickLine={false}
           axisLine={false}
@@ -308,20 +352,15 @@ export function WeightPlot({
           tickFormatter={(v) => `${Number(v).toFixed(1)}`}
           tickMargin={4}
         />
-        {/* Clinical reference bands. Drawn only against a real
-            baseline -- a band anchored to seven days of data would
-            imply a precision that isn't there. */}
+        {/* Clinical reference bands. Drawn only against a real baseline --
+            a band anchored to seven days of data would imply a precision that
+            isn't there. Labels live in the card legend below the plot so they
+            never collide with the line on narrow viewports. */}
         {bands?.baselineMedian != null && (
           <ReferenceLine
             y={bands.baselineMedian}
             stroke="var(--muted-foreground)"
             strokeDasharray="4 4"
-            label={{
-              value: `baseline ${bands.baselineMedian.toFixed(2)}`,
-              position: 'insideTopLeft',
-              fill: 'var(--muted-foreground)',
-              fontSize: 11,
-            }}
           />
         )}
         {bands?.baselineMedian != null && bands.warnBelow != null && (
@@ -329,14 +368,17 @@ export function WeightPlot({
             y={bands.warnBelow}
             stroke="var(--status-warning)"
             strokeDasharray="4 4"
-            label={{
-              value: `-5% ${bands.warnBelow.toFixed(2)}`,
-              position: 'insideBottomLeft',
-              fill: 'var(--status-warning)',
-              fontSize: 11,
-            }}
           />
         )}
+        {showCritical &&
+          bands?.baselineMedian != null &&
+          bands.criticalBelow != null && (
+            <ReferenceLine
+              y={bands.criticalBelow}
+              stroke="var(--status-critical)"
+              strokeDasharray="4 4"
+            />
+          )}
         <ChartTooltip
           content={
             <ChartTooltipContent
@@ -357,7 +399,17 @@ export function WeightPlot({
           // A wash, not a saturated block.
           fill="var(--color-weight)"
           fillOpacity={0.1}
-          dot={false}
+          // A single reading has no line segment to draw, so give it a visible point.
+          dot={
+            rows.length === 1
+              ? {
+                  r: 4,
+                  fill: 'var(--color-weight)',
+                  stroke: 'var(--card)',
+                  strokeWidth: 2,
+                }
+              : false
+          }
           activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)' }}
           isAnimationActive={false}
         />

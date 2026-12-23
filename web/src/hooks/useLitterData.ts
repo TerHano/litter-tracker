@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
 /** The ingester reconciles every 5 minutes, so anything faster than about a
@@ -28,20 +28,36 @@ export const useSummary = (robotId?: string) =>
     enabled: robotId !== undefined,
   })
 
-export const useVisitsDaily = (robotId: string | undefined, days: number) =>
+export const useCurrentState = (robotId?: string) =>
+  useQuery({
+    queryKey: ['current-state', robotId],
+    queryFn: ({ signal }) => api.currentState(robotId!, signal),
+    refetchInterval: MINUTE,
+    enabled: Boolean(robotId),
+  })
+
+export const useVisitsDaily = (
+  robotId: string | undefined,
+  days: number,
+  enabled = true,
+) =>
   useQuery({
     queryKey: ['visits-daily', robotId, days],
     queryFn: ({ signal }) => api.visitsDaily({ robotId, days }, signal),
     refetchInterval: 5 * MINUTE,
-    enabled: robotId !== undefined,
+    enabled: enabled && robotId !== undefined,
   })
 
-export const useVisitsWeekly = (robotId: string | undefined, weeks: number) =>
+export const useVisitsWeekly = (
+  robotId: string | undefined,
+  weeks: number,
+  enabled = true,
+) =>
   useQuery({
     queryKey: ['visits-weekly', robotId, weeks],
     queryFn: ({ signal }) => api.visitsWeekly({ robotId, weeks }, signal),
     refetchInterval: 5 * MINUTE,
-    enabled: robotId !== undefined,
+    enabled: enabled && robotId !== undefined,
   })
 
 export const useVisitsHourly = (robotId: string | undefined, days: number) =>
@@ -70,18 +86,32 @@ export const useWeights = (petId: string | undefined) =>
     enabled: Boolean(petId),
   })
 
-export const useEvents = (robotId: string | undefined, limit = 25) =>
-  useQuery({
-    queryKey: ['events', robotId, limit],
-    queryFn: ({ signal }) => api.events(robotId!, { limit }, signal),
+export const useEvents = (
+  robotId: string | undefined,
+  opts: { limit?: number; action?: string } = {},
+) => {
+  const { limit = 25, action } = opts
+  return useQuery({
+    queryKey: ['events', robotId, limit, action ?? null],
+    queryFn: ({ signal }) => api.events(robotId!, { limit, action }, signal),
     refetchInterval: MINUTE,
     enabled: Boolean(robotId),
+    placeholderData: keepPreviousData,
   })
+}
 
 export const useHealthSignals = (robotId?: string) =>
   useQuery({
     queryKey: ['health-signals', robotId],
     queryFn: ({ signal }) => api.healthSignals({ robotId }, signal),
+    refetchInterval: 5 * MINUTE,
+    enabled: robotId !== undefined,
+  })
+
+export const useDrawerForecast = (robotId?: string) =>
+  useQuery({
+    queryKey: ['drawer-forecast', robotId],
+    queryFn: ({ signal }) => api.drawerForecast({ robotId }, signal),
     refetchInterval: 5 * MINUTE,
     enabled: robotId !== undefined,
   })

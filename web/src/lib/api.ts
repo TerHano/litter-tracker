@@ -101,6 +101,21 @@ export interface Summary {
   setupDate: string | null
 }
 
+export type FillRateBasis = 'None' | 'CurrentCycle' | 'PriorCycles'
+
+export interface DrawerForecast {
+  currentLevel: number | null
+  observedAt: string | null
+  lastEmptiedAt: string | null
+  percentPerDay: number | null
+  basis: FillRateBasis
+  samplePoints: number
+  spanHours: number | null
+  fullAt: string | null
+  daysUntilFull: number | null
+  note: string
+}
+
 /** Mirrors SignalSeverity in the API. `Unknown` means "not enough history to
  *  judge" and must never be rendered as if it were `Ok`. */
 export type SignalSeverity = 'Unknown' | 'Ok' | 'Warning' | 'Critical'
@@ -310,6 +325,9 @@ export const api = {
     opts: { robotId?: string; days?: number; tz?: string } = {},
     signal?: AbortSignal,
   ) => get<HourlyVisits[]>(`/api/stats/visits-hourly${qs(opts)}`, signal),
+
+  drawerForecast: (opts: { robotId?: string } = {}, signal?: AbortSignal) =>
+    get<DrawerForecast>(`/api/stats/drawer-forecast${qs(opts)}`, signal),
 
   notificationSettings: (signal?: AbortSignal) =>
     get<NotificationSettings>('/api/notifications/settings', signal),
