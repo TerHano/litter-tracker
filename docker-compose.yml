@@ -85,6 +85,13 @@ services:
       # Session-cookie signing keys. Without this every rebuild issues a new
       # key ring and silently signs everyone out.
       - apikeys:/keys
+    # Unique alias on the internal compose network. In production `web` joins
+    # both this network and the shared `caddy_net`, so a generic hostname like
+    # `api` can resolve to another stack's `api` container on `caddy_net`.
+    networks:
+      default:
+        aliases:
+          - litter-api
     # Localhost-only, same as Postgres, and reset away entirely in
     # docker-compose.prod.yml -- nginx reaches the API over the compose network,
     # so this exists only for debugging a local stack.
