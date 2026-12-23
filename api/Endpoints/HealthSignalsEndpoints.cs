@@ -71,9 +71,7 @@ public static class HealthSignalsEndpoints
                 new { tz = timezone, robotId }, cancellationToken: ct));
 
             var hasBaseline = history.DaysOfHistory >= BaselineRequiredDays;
-            DateOnly? readyOn = history.FirstDay is null
-                ? null
-                : DateOnly.FromDateTime(history.FirstDay.Value.AddDays(BaselineRequiredDays - 1));
+            DateOnly? readyOn = history.FirstDay?.AddDays(BaselineRequiredDays - 1);
 
             var weight = await LoadWeightTrend(conn, ct);
             var frequency = await LoadFrequency(conn, timezone, robotId, ct);
@@ -115,7 +113,7 @@ public static class HealthSignalsEndpoints
 
     // --- Queries ----------------------------------------------------------
 
-    private sealed record HistoryRow(int DaysOfHistory, DateTime? FirstDay);
+    private sealed record HistoryRow(int DaysOfHistory, DateOnly? FirstDay);
 
     private sealed record ClusterRow(DateTime WindowEnd, DateTime WindowStart, int Visits);
 
